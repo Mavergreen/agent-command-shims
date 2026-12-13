@@ -8,7 +8,9 @@
 #          its manifest keeps bin/ out of the link farm, and installed into a scratch root, linking it
 #          leaves /usr/local/mavergreen/bin empty while the commands run from the tree.
 #          SHIMS_UPDATER_APP names a shims-updater.app built by shipyard's build_updater.sh; without it
-#          the pkg carries a stand-in with the registry's identity, which is all stage_product.sh reads.
+#          the pkg carries a stand-in with the registry's identity, the family key and a script for its
+#          executable, and verify-pkg.sh's Mach-O check of the executable is skipped, saying so. A
+#          stand-in carrying another key must fail verify-pkg.sh.
 set -eu
 . "$(dirname "$0")/lib/harness.sh"
 h_setup
@@ -22,15 +24,25 @@ limit() { /usr/bin/perl -e 'alarm 120; exec @ARGV or die "exec $ARGV[0]: $!\n"' 
 V=20261010.1
 SAN="shims-$V-macos-x86_64.tar.gz"
 
-APP="${SHIMS_UPDATER_APP:-}"
-if [ -z "$APP" ]; then
-  APP="$H/updater/shims-updater.app"
-  mkdir -p "$APP/Contents"
+stand_in() {
+  mkdir -p "$1/shims-updater.app/Contents/MacOS"
+  printf '#!/bin/sh\n' > "$1/shims-updater.app/Contents/MacOS/shims-updater"
+  chmod 755 "$1/shims-updater.app/Contents/MacOS/shims-updater"
   printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
     "<key>CFBundleIdentifier</key><string>$(sh "$SHIPYARD_SCRIPTS/product-name.sh" updater-bundle-id shims)</string>" \
     "<key>SUFeedURL</key><string>$(sh "$SHIPYARD_SCRIPTS/product-name.sh" feed shims)</string>" \
+    "<key>SUPublicEDKey</key><string>$2</string><key>CFBundleExecutable</key><string>shims-updater</string>" \
     "<key>CFBundleShortVersionString</key><string>$V</string><key>CFBundleVersion</key><string>$V</string>" \
-    '</dict></plist>' > "$APP/Contents/Info.plist"
+    '</dict></plist>' > "$1/shims-updater.app/Contents/Info.plist"
+}
+KEY="$(tr -d '[:space:]' < "$H_REPO/updater/ed25519_key.pub")"
+APP="${SHIMS_UPDATER_APP:-}"
+VF=""
+if [ -z "$APP" ]; then
+  stand_in "$H/updater" "$KEY"
+  APP="$H/updater/shims-updater.app"
+  VF=--stand-in-updater
+  echo "SKIP: no SHIMS_UPDATER_APP, so the pkg carries a stand-in updater and verify-pkg.sh does not check its executable is Mach-O" >&2
 fi
 
 git -C "$H_REPO" ls-files tree/bin | sed 's|^tree/bin/||' | LC_ALL=C sort > "$H/commands"
@@ -48,11 +60,20 @@ tar -tzf "$H/dist/$SAN" 2>/dev/null | sed 's|/$||' | LC_ALL=C sort > "$H/sa.list
 rc=0; d="$(diff "$H/sa.want" "$H/sa.list" 2>&1)" || rc=$?
 h_assert_eq 0 "$rc" "the archive is shims-$V/ holding tree/ as committed, bin/ and lib/: $d"
 
-rc=0; pkg="$(limit sh "$H_REPO/packaging/build-pkg.sh" "$APP" "$V" "$H/dist" "$H/dist/$SAN" 2>"$H/bp.err")" || rc=$?
+rc=0; pkg="$(SHIMS_UPDATER_APP="$APP" limit sh "$H_REPO/packaging/build-pkg.sh" "$V" "$H/dist" "$H/dist/$SAN" 2>"$H/bp.err")" || rc=$?
 h_assert_eq 0 "$rc" "build-pkg.sh derives the pkg from the archive: $(cat "$H/bp.err")"
 h_assert_eq "$H/dist/shims-$V.pkg" "$pkg" "build-pkg.sh prints the pkg's path, and only that"
-rc=0; out="$(limit sh "$H_REPO/packaging/verify-pkg.sh" "$H/dist/shims-$V.pkg" 2>&1)" || rc=$?
+rc=0; out="$(limit sh "$H_REPO/packaging/verify-pkg.sh" $VF "$H/dist/shims-$V.pkg" 2>&1)" || rc=$?
 h_assert_eq 0 "$rc" "verify-pkg.sh accepts the pkg: $out"
+if [ -n "$VF" ]; then
+  rc=0; out="$(limit sh "$H_REPO/packaging/verify-pkg.sh" "$H/dist/shims-$V.pkg" 2>&1)" || rc=$?
+  h_assert_eq "1 verify-pkg: Library/Application Support/Mavergreen/shims-updater.app/Contents/MacOS/shims-updater is not a Mach-O file" "$rc $out" "without --stand-in-updater, verify-pkg.sh refuses an updater that is not Mach-O"
+fi
+stand_in "$H/badkey" "AAAA$KEY"
+rc=0; SHIMS_UPDATER_APP="$H/badkey/shims-updater.app" limit sh "$H_REPO/packaging/build-pkg.sh" "$V" "$H/badkey/dist" "$H/dist/$SAN" >/dev/null 2>&1 || rc=$?
+h_assert_eq 0 "$rc" "build-pkg.sh builds a pkg around an updater with another key"
+rc=0; out="$(limit sh "$H_REPO/packaging/verify-pkg.sh" --stand-in-updater "$H/badkey/dist/shims-$V.pkg" 2>&1)" || rc=$?
+h_assert_contains "$rc $out" "1 verify-pkg: the updater's SUPublicEDKey is 'AAAA$KEY'" "verify-pkg.sh refuses an updater whose SUPublicEDKey is not updater/ed25519_key.pub"
 
 sh "$PR" expand "$H/dist/shims-$V.pkg" "$H/x" 2>/dev/null || :
 sh "$PR" list "$H/x" dev.mavergreen.shims > "$H/list" 2>/dev/null || :
@@ -68,7 +89,6 @@ rc=0; sh "$PR" plist "$H/x" exports-exclude:1 >/dev/null 2>&1 || rc=$?
 h_assert_eq 1 "$rc" "exports-exclude holds bin/ alone"
 h_assert_eq "distribution os-version-min 10.9.5" "$(sh "$PR" facts "$H/dist/shims-$V.pkg" 2>/dev/null | grep '^distribution os-version-min ' || :)" "the pkg's install floor is 10.9.5"
 
-# A target root, filled the way Installer fills one: preinstall, then each component's payload, then postinstall.
 ROOT="$H/root"; mkdir "$ROOT"
 C="$H/x/shims-component.pkg"; B="$H/x/mavergreen-base.pkg"
 rc=0

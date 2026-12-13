@@ -1,1 +1,1 @@
-Add Shims, the shell commands that Claude Code and other coding tools expect, working on Mac OS X 10.9 Mavericks.
+Shims for Mavericks gives coding tools GNU-style base64, cat, date, head, sed, sort and 10 more commands on Mac OS X 10.9.

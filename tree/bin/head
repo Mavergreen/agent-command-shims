@@ -43,7 +43,8 @@ for my $f (@files) {
     binmode $in;
     if ($headers) { print $first ? '' : "\n", '==> ', $f eq '-' ? 'standard input' : $f, " <==\n" }
     $first = 0;
-    # Streams: holds at most the last -N lines or bytes, and reads nothing for a count of 0.
+    # Streams: holds at most the last -N lines or bytes, and reads nothing for a count of 0. A negative line
+    # count holds whole lines, so one endless line grows, as in GNU's head.
     if ($count == 0) {
     } elsif ($bytes && $count > 0) {
         my ($left, $buf) = ($count);
@@ -55,8 +56,13 @@ for my $f (@files) {
             if (length $held > $keep) { print substr($held, 0, length($held) - $keep); $held = substr($held, -$keep) }
         }
     } elsif ($count > 0) {
-        my $left = $count;
-        while ($left > 0 && defined(my $line = <$in>)) { print $line; $left-- }
+        # reads chunks, not lines, so that one endless line streams: prints up to the Nth newline
+        my ($left, $buf, $p) = ($count);
+        while ($left > 0 && read($in, $buf, 65536)) {
+            $p = -1;
+            $left-- while $left > 0 && ($p = index($buf, "\n", $p + 1)) >= 0;
+            print $left ? $buf : substr($buf, 0, $p + 1);
+        }
     } else {
         my ($keep, @held) = (-$count);
         while (defined(my $line = <$in>)) { push @held, $line; print shift @held if @held > $keep }

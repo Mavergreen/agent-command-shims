@@ -41,13 +41,35 @@ if (defined $output && $output ne '-') {
 select $out;
 binmode $in;
 binmode $out;
-my $data = do { local $/; <$in> };
-$data = '' unless defined $data;
+# Streams: decodes whole groups of 4 characters and encodes whole groups of 3 bytes as they arrive, keeping
+# the rest for the next read, so it holds a chunk at a time however long the input.
+my ($buf, $rest) = ('', '');
 if ($decode) {
-    print MIME::Base64::decode_base64($data);
+    while (read($in, $buf, 65536)) {
+        $buf =~ tr{A-Za-z0-9+/=}{}cd;
+        $rest .= $buf;
+        # decode_base64 stops at the first '=', so nothing after it counts
+        if (index($rest, '=') >= 0) { print MIME::Base64::decode_base64($rest); $rest = ''; last }
+        print MIME::Base64::decode_base64(substr($rest, 0, length($rest) - length($rest) % 4, ''));
+    }
+    print MIME::Base64::decode_base64($rest) if length $rest;
 } else {
-    my $enc = MIME::Base64::encode_base64($data, '');
     $wrap = 76 unless defined $wrap;
-    if ($wrap == 0) { print $enc }
-    elsif (length $enc) { $enc =~ s/(.{1,$wrap})/$1\n/g; print $enc }
+    my $col = 0;
+    my $emit = sub {
+        my ($enc) = @_;
+        if ($wrap == 0) { print $enc; return }
+        while (length $enc) {
+            my $piece = substr($enc, 0, $wrap - $col, '');
+            $col += length $piece;
+            print $piece, $col == $wrap ? "\n" : '';
+            $col = 0 if $col == $wrap;
+        }
+    };
+    while (read($in, $buf, 57 * 1024)) {
+        $rest .= $buf;
+        $emit->(MIME::Base64::encode_base64(substr($rest, 0, length($rest) - length($rest) % 3, ''), ''));
+    }
+    $emit->(MIME::Base64::encode_base64($rest, '')) if length $rest;
+    print "\n" if $col;
 }

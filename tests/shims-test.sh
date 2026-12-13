@@ -269,5 +269,12 @@ same sed "a,+1${NL}" "b,+1${NL}rc=0" "a ,+ inside a substitution is left alone" 
 h_assert_eq "100003 b" "$("$SB/head" --lines=2 long | wc -c | tr -d ' ') $("$SB/head" --lines=2 long | tail -n 1)" "head shim: --lines=2 prints a 100000-byte line whole, then the next"
 h_assert_eq 100001 "$("$SB/head" -q -n 1 long | wc -c | tr -d ' ')" "head shim: -q -n 1 stops at the end of a 100000-byte line"
 h_assert_eq "100029 3" "$("$SB/cat" -nE long | wc -c | tr -d ' ') $("$SB/cat" -nE long | grep -c '^     [0-9]	')" "cat shim: -nE numbers a 100000-byte line once"
+/usr/bin/perl -e 'print map { chr(($_ * 7 + 3) % 256) } 0 .. 199999' > bin
+/usr/bin/base64 -b 7 -i bin | sed '/^$/d' > bin.b7
+"$SB/base64" -w 7 bin > bin.w7
+h_assert_eq "" "$(cmp bin.b7 bin.w7 2>&1)" "base64 shim: -w 7 of 200000 bytes wraps across reads as 10.9's -b 7 does"
+"$SB/base64" -d bin.b7 > bin.d # portability-ok: tests the shim's GNU -d
+h_assert_eq "" "$(cmp bin bin.d 2>&1)" "base64 shim: -d of 200000 bytes wrapped at 7 decodes them across reads"
+h_assert_eq "$(/usr/bin/base64 -i bin | tr -d '\n')" "$("$SB/base64" -w 0 bin)" "base64 shim: -w 0 of 200000 bytes matches 10.9's"
 
 h_done

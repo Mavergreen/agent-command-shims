@@ -128,8 +128,16 @@ bounded_while head "-q -n 2 of one endless line prints it as it arrives" "cat /d
 bounded_while cat "-nE of one endless line prints it as it arrives" "cat /dev/zero" -nE
 bounded_while cat "-A of one endless line prints it as it arrives" "cat /dev/zero" -A
 
+# The expected sizes come from 10.9's own base64 on the same 200 MB, which takes about 50 s, so it runs once
+#   under a 90 s limit. When its output fills its last line, its -b COLS adds an empty line, which GNU's -w COLS
+#   does not, so the expected size leaves out any empty line.
+/usr/bin/perl "$H/watch.pl" 90 0 "$H/bounded.err" "$MB200" /usr/bin/base64 -b 76 > "$H/zero.b64" || true
 h_assert_eq "" "$(grep '^watch:' "$H/bounded.err" || true)" "/usr/bin/base64 -b 76 of 200 MB, for the expected sizes: no timeout or watchdog kill"
+bounded base64 $(($(wc -c < "$H/zero.b64") - $(grep -c '^$' "$H/zero.b64" || true))) "-w 76 of 200 MB encodes it in chunks" "$MB200" -w 76
+bounded base64 "$(tr -d '\n' < "$H/zero.b64" | wc -c | tr -d ' ')" "-w 0 of 200 MB encodes it in chunks" "$MB200" -w 0
+bounded base64 209715200 "-d of 200 MB decodes it in chunks" "cat \"\$H/zero.b64\"" -d # portability-ok: tests the shim's GNU -d
 
 pipe_closes cat "-nE of endless lines" "yes" -nE
+pipe_closes base64 "-w 76 of endless input" "cat /dev/zero" -w 76
 
 h_done

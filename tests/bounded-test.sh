@@ -150,6 +150,7 @@ bounded head 19999998 "-n -1 of 10,000,000 lines holds only the last line" "$LIN
 bounded_while head "--lines=2 of one endless line prints it as it arrives" "cat /dev/zero" --lines=2
 bounded_while head "-q -n 2 of one endless line prints it as it arrives" "cat /dev/zero" -q -n 2
 bounded_while head "-n 2 of one endless line prints it as it arrives" "cat /dev/zero" -n 2
+bounded_while head "plain, one endless line" "cat /dev/zero"
 bounded_while cat "-nE of one endless line prints it as it arrives" "cat /dev/zero" -nE
 bounded_while cat "-A of one endless line prints it as it arrives" "cat /dev/zero" -A
 

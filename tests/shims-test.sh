@@ -288,6 +288,7 @@ arrives() {
   h_assert_eq soon "$_ao" "$_at shim: $_al: the first line comes as it is written"
 }
 arrives head "--lines=2" --lines=2
+arrives head "plain"
 arrives head "-n 2" -n 2
 arrives head "-2" -2
 arrives head "-q -n 2" -q -n 2

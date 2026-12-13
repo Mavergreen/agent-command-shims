@@ -1,9 +1,10 @@
 #!/bin/sh
 # platform: macOS-only -- Mac OS X 10.9's head refuses a count of 0, a negative count, and GNU's long options
 #   usage: head [-n [-]N | -c [-]N | -N] [-q|-v] [FILE]...   as GNU's: 0 prints nothing, -N all but the last N
-#          A positive line count streams here in chunks, since 10.9's head holds a whole line however long it is.
-#          Anything else 10.9's head takes as is goes to /usr/bin/head.
-__sh_p=
+#          A positive line count, or none, streams here in chunks, since 10.9's head holds a whole line however
+#          long it is. Anything else 10.9's head takes as is, such as -c N or a count it refuses, goes to
+#          /usr/bin/head.
+__sh_p= __sh_c=
 for __sh_a in "$@"; do
   case "$__sh_p:$__sh_a" in
     *:--) break ;;
@@ -12,9 +13,11 @@ for __sh_a in "$@"; do
       __sh_n=${__sh_a#-}; __sh_n=${__sh_n#n}
       case "$__sh_n" in *[!0-9]*) ;; *) exec /usr/bin/perl -x "$0" "$@" ;; esac ;;
   esac
+  case "$__sh_a" in -[nc]*|-[0-9]*) __sh_c=1 ;; esac
   __sh_p=$__sh_a
 done
-exec /usr/bin/head "$@"
+[ -z "$__sh_c" ] || exec /usr/bin/head "$@"
+exec /usr/bin/perl -x "$0" "$@"
 #!/usr/bin/perl
 use strict;
 use warnings;

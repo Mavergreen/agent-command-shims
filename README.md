@@ -44,7 +44,6 @@ own tool behaves as that tool does.
   six or seven times it on lines of 10 bytes, such as version strings.
 - `head -n -N` and `head -c -N` (all but the last N) hold the last N lines or bytes before printing them.
 - One endless line with no newline grows without limit in these calls:
-  - `head` with no count (10.9's `head`). Give it a count, such as `head -n 10`, and the shim streams it;
   - plain `sort` (10.9's `sort`; 379 MB);
   - `head -n -N`, as GNU's does;
   - `uniq -w`, `uniq -D` and `uniq` with a long option, which hold one line at a time. Plain `uniq` is 10.9's

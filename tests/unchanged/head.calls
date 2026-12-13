@@ -32,3 +32,12 @@ empty|-n 1x lines
 empty|-c 5 -n 3 lines
 empty|-n 3 -c 5 lines
 lines|-n 2 -x
+# no count, beside the plain stdin and one-file calls above: files, -, a directory, a missing file
+empty|lines dups
+empty|"file with spaces" -dashlink
+lines|-
+empty|hdir
+empty|lines hdir dups
+empty|lines nosuchfile dups
+empty|-- -dash
+binary|

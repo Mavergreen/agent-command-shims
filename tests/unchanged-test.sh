@@ -3,7 +3,8 @@
 #   usage: tests/unchanged-test.sh [TOOL]...   (default: every shim whose tool 10.9 has)
 #   Each line of tests/unchanged/TOOL.calls is a call 10.9's TOOL takes, as <stdin-fixture>|<args>: the fixture
 #   names a file under tests/unchanged/input/, and the args are shell words, read by sh, or by zsh -f when the
-#   fixture is written zsh:FIXTURE (zsh does not split an unquoted $SP, which holds "file with spaces"). Blank
+#   fixture is written zsh:FIXTURE (zsh does not split an unquoted $SP, which holds "file with spaces"). A call
+#   whose fixture is not there fails, rather than comparing two runs that both lack their input. Blank
 #   lines and lines starting with # are skipped. Each call runs twice, as 10.9's TOOL and as the shim, from the
 #   same freshly made directory and with the same small environment, and must give the same stdout, the same
 #   stderr once the program's path is reduced to its name, the same exit status and the same files after, by
@@ -93,6 +94,11 @@ for T in $TOOLS; do
     case "$LINE" in ''|'#'*) continue ;; esac
     FIX=${LINE%%|*} ARGS=${LINE#*|}
     KEY="$T|$LINE"
+    if [ ! -f "$U/input/${FIX#zsh:}" ]; then
+      echo "FAIL: $T.calls names a fixture that is not in tests/unchanged/input: ${FIX#zsh:} ($LINE)" >&2
+      H_FAILS=$((H_FAILS+1))
+      continue
+    fi
     _n=$((_n+1))
     run o "$O" "$FIX" "$ARGS"
     run s "$SB/$T" "$FIX" "$ARGS"

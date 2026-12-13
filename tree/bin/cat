@@ -63,12 +63,19 @@ for my $f (@files ? @files : '-') {
     if ($f eq '-') { $in = \*STDIN }
     elsif (!open($in, '<', $f)) { print STDERR "cat: $f: No such file or directory\n"; $rc = 1; next }
     binmode $in;
-    while (my $line = <$in>) {
-        my $nl = $line =~ s/\n\z//;
-        if (length $line) { $blanks = 0 } elsif ($nl && $o{s} && $blanks++) { next }
-        print sprintf('%6d	', ++$num) if $o{n} || ($o{b} && length $line);
-        $line =~ s/([\x00-\x08\x0a-\x1f\x7f-\xff\t])/$map[ord $1]/g;
-        print $line, $nl ? ($o{E} ? "\$\n" : "\n") : '';
+    # reads chunks, not lines, so that one endless line streams; $bol says a piece starts a line
+    my ($buf, $bol) = ('', 1);
+    while (read($in, $buf, 65536)) {
+        for my $line ($buf =~ /([^\n]*\n|[^\n]+)/g) {
+            my $nl = $line =~ s/\n\z//;
+            if ($bol) {
+                if (length $line) { $blanks = 0 } elsif ($nl && $o{s} && $blanks++) { next }
+                print sprintf('%6d	', ++$num) if $o{n} || ($o{b} && length $line);
+            }
+            $line =~ s/([\x00-\x08\x0a-\x1f\x7f-\xff\t])/$map[ord $1]/g;
+            print $line, $nl ? ($o{E} ? "\$\n" : "\n") : '';
+            $bol = $nl;
+        }
     }
 }
 exit $rc;

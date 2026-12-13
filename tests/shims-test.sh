@@ -268,5 +268,6 @@ same sed "a,+1${NL}" "b,+1${NL}rc=0" "a ,+ inside a substitution is left alone" 
 /usr/bin/perl -e 'print "a" x 100000, "\nb\nc\n"' > long
 h_assert_eq "100003 b" "$("$SB/head" --lines=2 long | wc -c | tr -d ' ') $("$SB/head" --lines=2 long | tail -n 1)" "head shim: --lines=2 prints a 100000-byte line whole, then the next"
 h_assert_eq 100001 "$("$SB/head" -q -n 1 long | wc -c | tr -d ' ')" "head shim: -q -n 1 stops at the end of a 100000-byte line"
+h_assert_eq "100029 3" "$("$SB/cat" -nE long | wc -c | tr -d ' ') $("$SB/cat" -nE long | grep -c '^     [0-9]	')" "cat shim: -nE numbers a 100000-byte line once"
 
 h_done

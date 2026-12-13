@@ -45,7 +45,7 @@ binmode $out;
 # the rest for the next read, so it holds a chunk at a time however long the input.
 my ($buf, $rest) = ('', '');
 if ($decode) {
-    while (read($in, $buf, 65536)) {
+    while (sysread($in, $buf, 65536)) {
         $buf =~ tr{A-Za-z0-9+/=}{}cd;
         $rest .= $buf;
         # decode_base64 stops at the first '=', so nothing after it counts
@@ -66,7 +66,7 @@ if ($decode) {
             $col = 0 if $col == $wrap;
         }
     };
-    while (read($in, $buf, 57 * 1024)) {
+    while (sysread($in, $buf, 57 * 1024)) {
         $rest .= $buf;
         $emit->(MIME::Base64::encode_base64(substr($rest, 0, length($rest) - length($rest) % 3, ''), ''));
     }

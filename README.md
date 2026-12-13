@@ -43,7 +43,7 @@ own tool behaves as that tool does.
   take about twice the input's size on lines of 100 bytes.
 - `head -n -N` and `head -c -N` (all but the last N) hold the last N lines or bytes before printing them.
 - One endless line with no newline grows without limit in these calls:
-  - `head -n N` (10.9's `head`; it reached 287 MB in the test before it was killed);
+  - `head` with no count (10.9's `head`). Give it a count, such as `head -n 10`, and the shim streams it;
   - plain `sort` (10.9's `sort`; 379 MB);
   - `head -n -N`, as GNU's does;
   - `uniq -w`, `uniq -D` and `uniq` with a long option, which hold one line at a time. Plain `uniq` is 10.9's

@@ -21,3 +21,14 @@ empty|-n 1 lines nosuchfile dups
 empty|-n x lines
 lines|-x
 empty|-n 2 link
+lines|-n 3 -n 2
+empty|-2 lines dups
+empty|-n2 -- -dash
+lines|-n 2 -
+empty|-n 1 hdir
+empty|-n 1 lines hdir dups
+empty|-n 1 dangling
+empty|-n 1x lines
+empty|-c 5 -n 3 lines
+empty|-n 3 -c 5 lines
+lines|-n 2 -x

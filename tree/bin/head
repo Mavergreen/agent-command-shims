@@ -1,12 +1,16 @@
 #!/bin/sh
 # platform: macOS-only -- Mac OS X 10.9's head refuses a count of 0, a negative count, and GNU's long options
 #   usage: head [-n [-]N | -c [-]N | -N] [-q|-v] [FILE]...   as GNU's: 0 prints nothing, -N all but the last N
-#          Anything 10.9's head takes as is goes to /usr/bin/head.
+#          A positive line count streams here in chunks, since 10.9's head holds a whole line however long it is.
+#          Anything else 10.9's head takes as is goes to /usr/bin/head.
 __cc_p=
 for __cc_a in "$@"; do
   case "$__cc_p:$__cc_a" in
     *:--) break ;;
     -[nc]:0*|-[nc]:-*|*:-[nc]0*|*:-[nc]-*|*:-0|*:--?*|*:-[qv]) exec /usr/bin/perl -x "$0" "$@" ;;
+    -n:[1-9]*|*:-n[1-9]*|*:-[1-9]*)
+      __cc_n=${__cc_a#-}; __cc_n=${__cc_n#n}
+      case "$__cc_n" in *[!0-9]*) ;; *) exec /usr/bin/perl -x "$0" "$@" ;; esac ;;
   esac
   __cc_p=$__cc_a
 done
@@ -16,32 +20,35 @@ use strict;
 use warnings;
 
 my ($bytes, $count, $headers, $gnu) = (0, 10, undef, 0);
-my @files;
+my (@files, %unit);
 my @args = @ARGV;
 while (@args) {
     my $a = shift @args;
     if    ($a eq '--')                         { push @files, @args; last }
-    elsif ($a =~ /^-([nc])(.*)$/)              { $bytes = $1 eq 'c'; $count = length $2 ? $2 : shift @args }
+    elsif ($a =~ /^-([nc])(.*)$/)              { $bytes = $1 eq 'c'; $unit{$1} = 1; $count = length $2 ? $2 : shift @args }
     elsif ($a =~ /^--(lines|bytes)(?:=(.*))?$/) { $bytes = $1 eq 'bytes'; $count = defined $2 ? $2 : shift @args; $gnu = 1 }
-    elsif ($a =~ /^-(\d+)$/)                   { $count = $1 }
+    elsif ($a =~ /^-(\d+)$/)                   { $count = $1; $unit{n} = 1 }
     elsif ($a =~ /^(?:-q|--quiet|--silent)$/)  { $headers = 0; $gnu = 1 }
     elsif ($a =~ /^(?:-v|--verbose)$/)         { $headers = 1; $gnu = 1 }
     elsif ($a eq '-' || $a !~ /^-/)            { push @files, $a }
     else                                       { exec { '/usr/bin/head' } 'head', @ARGV or die "head: /usr/bin/head: $!\n" }
 }
 defined $count && $count =~ /^-?\d+$/ or do { print STDERR "head: invalid number of lines: '", $count // '', "'\n"; exit 1 };
-exec { '/usr/bin/head' } 'head', @ARGV or die "head: /usr/bin/head: $!\n" unless $gnu || $count <= 0;
+exec { '/usr/bin/head' } 'head', @ARGV or die "head: /usr/bin/head: $!\n" unless $gnu || $count <= 0 || !$bytes && !$unit{c};
+# a call 10.9's head takes, here only to stream: 10.9 reads - as a file and says when a read fails
+my $plain = !$gnu && $count > 0;
 
 $headers = @files > 1 unless defined $headers;
-@files = ('-') unless @files;
+my $stdin = !@files;
+@files = ('-') if $stdin;
 binmode STDOUT;
 my ($rc, $first) = (0, 1);
 for my $f (@files) {
     my $in;
-    if ($f eq '-') { $in = \*STDIN }
+    if ($f eq '-' && ($stdin || !$plain)) { $in = \*STDIN }
     elsif (!open($in, '<', $f)) { $| = 1; $| = 0; print STDERR "head: $f: No such file or directory\n"; $rc = 1; next }
     binmode $in;
-    if ($headers) { print $first ? '' : "\n", '==> ', $f eq '-' ? 'standard input' : $f, " <==\n" }
+    if ($headers) { print $first ? '' : "\n", '==> ', $f eq '-' && ($stdin || !$plain) ? 'standard input' : $f, " <==\n" }
     $first = 0;
     # Streams: holds at most the last -N lines or bytes, and reads nothing for a count of 0. A negative line
     # count holds whole lines, so one endless line grows, as in GNU's head.
@@ -60,12 +67,13 @@ for my $f (@files) {
         # reads chunks, not lines, so that one endless line streams: prints up to the Nth newline, and
         # sysread and autoflush pass on what a slow writer sends as it comes
         local $| = 1;
-        my ($left, $buf, $p) = ($count);
-        while ($left > 0 && sysread($in, $buf, 65536)) {
+        my ($left, $buf, $p, $got) = ($count);
+        while ($left > 0 && ($got = sysread($in, $buf, 65536))) {
             $p = -1;
             $left-- while $left > 0 && ($p = index($buf, "\n", $p + 1)) >= 0;
             print $left ? $buf : substr($buf, 0, $p + 1);
         }
+        if (!defined $got && $plain) { $| = 1; $| = 0; print STDERR "head: Error reading $f\n"; $rc = 1 }
     } else {
         my ($keep, @held) = (-$count);
         while (defined(my $line = <$in>)) { push @held, $line; print shift @held if @held > $keep }

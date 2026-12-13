@@ -12,6 +12,8 @@
 #          executable, and verify-pkg.sh's Mach-O check of the executable is skipped, saying so. A
 #          stand-in carrying another key must fail verify-pkg.sh.
 set -eu
+# platform: stock 10.9 (the acceptance job's guest) has no git without the Command Line Tools, and this test lists tree/ with it
+git -C "$(dirname "$0")/.." rev-parse --git-dir > /dev/null 2>&1 || { echo "packaging-test: git cannot read this checkout here -- skipping"; exit 77; }
 . "$(dirname "$0")/lib/harness.sh"
 h_setup
 . "$H_REPO/build/msc.sh"

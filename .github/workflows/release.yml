@@ -34,12 +34,14 @@ jobs:
       version: ${{ steps.ver.outputs.ver }}
       publish: ${{ steps.ver.outputs.publish }}
       mode: ${{ steps.ver.outputs.mode }}
+      shipyard: ${{ steps.shipyard.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - id: shipyard
+        uses: Mavergreen/shipyard/.github/actions/install@v1
       - name: Derive and check the version and publish decision
         id: ver
         env:
@@ -82,6 +84,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: Mavergreen/shipyard/.github/actions/install@v1
+        with:
+          version: ${{ needs.version-check.outputs.shipyard }}
 
       - name: Build out of tree, at the commit's time
         run: |
@@ -197,6 +201,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: Mavergreen/shipyard/.github/actions/install@v1
+        with:
+          version: ${{ needs.version-check.outputs.shipyard }}
       - uses: actions/download-artifact@v8
         with:
           name: shims

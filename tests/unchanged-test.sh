@@ -9,6 +9,11 @@
 #   stderr once the program's path is reduced to its name, the same exit status and the same files after, by
 #   name, mode and checksum. mktemp's random characters are masked. The inputs are a few KB of fixtures, and
 #   every call runs under a 20-second alarm.
+#          EXPECTED lists the calls whose difference is known: TOOL|FIXTURE|ARGS, exactly as in TOOL.calls, then a tab and why.
+#            Those marked decided are the shim reading a call as GNU does, on purpose; the undecided wait for the maintainer.
+#          Each call starts in a copy of $H/seed: every fixture, and names with spaces, a leading -, and links.
+#          Its helper:
+#          run WHO PROGRAM FIXTURE ARGS: one call, from a fresh $RUN, into $H/WHO.out, .err, .rc and .ls
 set -eu
 . "$(dirname "$0")/lib/harness.sh"
 h_setup
@@ -16,8 +21,6 @@ SB="$H_REPO/tree/bin"
 U="$H_REPO/tests/unchanged"
 RUN="$H/run"
 
-# Calls whose difference is known: TOOL|FIXTURE|ARGS, exactly as in TOOL.calls, then a tab and why.
-#   Those marked decided are the shim reading a call as GNU does, on purpose; the undecided wait for the maintainer.
 EXPECTED='sed|lines|-i -e s/alpha/ALPHA/ lines	decided: after -i, a suffix not starting with . or ~ is GNU'"'"'s next argument
 sed|lines|-i bak s/alpha/ALPHA/ lines	decided: after -i, a suffix not starting with . or ~ is GNU'"'"'s next argument
 base64|b64|-d	decided: -d decodes, as GNU'"'"'s, where 10.9'"'"'s means debug
@@ -37,7 +40,6 @@ oracle() {
   esac
 }
 
-# The directory each call starts in: every fixture, and names with spaces, a leading -, and links.
 mkdir "$H/seed"
 cp "$U"/input/* "$H/seed/"
 (
@@ -65,7 +67,6 @@ STRIP='my ($t, @p) = @ARGV[0 .. 3]; @ARGV = ();
 while (<>) { for my $p (@p) { s/\Q$p\E/$t/g } print }'
 MASK='while (<>) { s{\.[A-Za-z0-9]{6,8}(?![A-Za-z0-9])}{.RANDOM}g; print }'
 
-# run WHO PROGRAM FIXTURE ARGS: one call, from a fresh $RUN, into $H/WHO.out, .err, .rc and .ls
 run() {
   rm -rf "$RUN"
   cp -Rp "$H/seed" "$RUN"

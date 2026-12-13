@@ -3,17 +3,29 @@
 #   into memory until it held 35 GB, and the kernel suspended every session on the machine. Each case feeds
 #   a stream that is endless or too big to hold, under a time limit and a watchdog that kills the shim at
 #   256 MB of resident memory, since Darwin does not enforce ulimit -v.
+#   usage: tests/bounded-test.sh
+#          Its helpers:
+#          watch.pl SECONDS STOP ERRFILE CMD PROGRAM ARGS...: runs sh -c CMD into /usr/bin/time -l PROGRAM ARGS, each in
+#            its own process group, PROGRAM's stdout this one's and its stderr ERRFILE. Every 0.2 s it reads both
+#            groups' resident memory and kills both once any process holds more than 262144 KB; it kills both after
+#            SECONDS, and with a STOP over 0, kills CMD's group after STOP seconds so PROGRAM sees the end of its input.
+#            Each kill leaves a line in ERRFILE that says so. Each child also runs under alarm, and a sentinel kills
+#            both groups if this script dies, however it dies. Exits with PROGRAM's status.
+#          run PROGRAM STOP CMD ARGS...: CMD's output into PROGRAM under watch.pl's 20 s limit; sets _bo to the bytes
+#            PROGRAM put out, _br to its maximum resident set size in bytes, and _be to anything else on its stderr.
+#          bounded TOOL BYTES_OUT LABEL CMD ARGS...: CMD's output piped into the shim ends within 20 s, the shim puts
+#            out BYTES_OUT bytes and exits 0, and its resident memory stays under 64 MB.
+#          bounded_while TOOL LABEL CMD ARGS...: CMD is endless and holds no newline, so the shim's input is ended after
+#            5 s; its resident memory stays under 64 MB.
+#          holds_input TOOL INPUT_BYTES LABEL CMD ARGS...: as bounded, for a shim that must hold all its input (sort,
+#            tac): it puts out INPUT_BYTES bytes, and its resident memory stays under INPUT_BYTES plus 64 MB.
+#          pipe_closes TOOL LABEL CMD ARGS...: CMD's endless output through the shim into `head -n 1`: once head has
+#            its line and exits, the shim dies of SIGPIPE within 5 s rather than spinning or buffering.
 set -eu
 . "$(dirname "$0")/lib/harness.sh"
 h_setup
 SB="$H_REPO/tree/bin"
 
-# watch.pl SECONDS STOP ERRFILE CMD PROGRAM ARGS...: runs sh -c CMD into /usr/bin/time -l PROGRAM ARGS, each in
-#   its own process group, PROGRAM's stdout this one's and its stderr ERRFILE. Every 0.2 s it reads both
-#   groups' resident memory and kills both once any process holds more than 262144 KB; it kills both after
-#   SECONDS, and with a STOP over 0, kills CMD's group after STOP seconds so PROGRAM sees the end of its input.
-#   Each kill leaves a line in ERRFILE that says so. Each child also runs under alarm, and a sentinel kills
-#   both groups if this script dies, however it dies. Exits with PROGRAM's status.
 cat > "$H/watch.pl" <<'EOF'
 use strict;
 use warnings;
@@ -83,8 +95,6 @@ waitpid($sentinel, 0);
 exit($status & 127 ? 128 + ($status & 127) : $status >> 8);
 EOF
 
-# run PROGRAM STOP CMD ARGS...: CMD's output into PROGRAM under watch.pl's 20 s limit; sets _bo to the bytes
-#   PROGRAM put out, _br to its maximum resident set size in bytes, and _be to anything else on its stderr.
 run() {
   _rp=$1 _rs=$2 _rc=$3; shift 3
   _bo="$(set +e; /usr/bin/perl "$H/watch.pl" 20 "$_rs" "$H/bounded.err" "$_rc" "$_rp" "$@" | wc -c | tr -d ' ')"
@@ -95,8 +105,6 @@ under() {
   [ -n "$_br" ] && [ "$_br" -lt "$1" ] || h_assert_eq "under $1 bytes" "${_br:-unknown} bytes" "$2: memory"
 }
 
-# bounded TOOL BYTES_OUT LABEL CMD ARGS...: CMD's output piped into the shim ends within 20 s, the shim puts
-#   out BYTES_OUT bytes and exits 0, and its resident memory stays under 64 MB.
 bounded() {
   _bt=$1 _bw=$2 _bl=$3 _bc=$4; shift 4
   run "$SB/$_bt" 0 "$_bc" "$@"
@@ -104,16 +112,12 @@ bounded() {
   h_assert_eq "" "$_be" "$_bt shim: $_bl: no error, timeout or watchdog kill"
   under 67108864 "$_bt shim: $_bl"
 }
-# bounded_while TOOL LABEL CMD ARGS...: CMD is endless and holds no newline, so the shim's input is ended after
-#   5 s; its resident memory stays under 64 MB.
 bounded_while() {
   _bt=$1 _bl=$2 _bc=$3; shift 3
   run "$SB/$_bt" 5 "$_bc" "$@"
   h_assert_eq "" "$_be" "$_bt shim: $_bl: no error, timeout or watchdog kill"
   under 67108864 "$_bt shim: $_bl"
 }
-# holds_input TOOL INPUT_BYTES LABEL CMD ARGS...: as bounded, for a shim that must hold all its input (sort,
-#   tac): it puts out INPUT_BYTES bytes, and its resident memory stays under INPUT_BYTES plus 64 MB.
 holds_input() {
   _bt=$1 _bw=$2 _bl=$3 _bc=$4; shift 4
   run "$SB/$_bt" 0 "$_bc" "$@"
@@ -121,8 +125,6 @@ holds_input() {
   h_assert_eq "" "$_be" "$_bt shim: $_bl: no error, timeout or watchdog kill"
   under $((_bw + 67108864)) "$_bt shim: $_bl"
 }
-# pipe_closes TOOL LABEL CMD ARGS...: CMD's endless output through the shim into `head -n 1`: once head has
-#   its line and exits, the shim dies of SIGPIPE within 5 s rather than spinning or buffering.
 pipe_closes() {
   _bt=$1 _bl=$2 _bc=$3; shift 3
   _bo="$(set +e; /usr/bin/perl "$H/watch.pl" 5 0 "$H/bounded.err" "$_bc" "$SB/$_bt" "$@" | /usr/bin/head -n 1 | wc -l | tr -d ' ')"
@@ -146,25 +148,22 @@ bounded_while head "-q -n 2 of one endless line prints it as it arrives" "cat /d
 bounded_while cat "-nE of one endless line prints it as it arrives" "cat /dev/zero" -nE
 bounded_while cat "-A of one endless line prints it as it arrives" "cat /dev/zero" -A
 
-# The expected sizes come from 10.9's own base64 on the same 200 MB, which takes about 50 s, so it runs once
-#   under a 90 s limit. When its output fills its last line, its -b COLS adds an empty line, which GNU's -w COLS
-#   does not, so the expected size leaves out any empty line.
+# platform: 10.9's base64 takes about 50 s on 200 MB, and when its output fills its last line, its -b COLS adds an
+#   empty line, which GNU's -w COLS does not
 /usr/bin/perl "$H/watch.pl" 90 0 "$H/bounded.err" "$MB200" /usr/bin/base64 -b 76 > "$H/zero.b64" || true
 h_assert_eq "" "$(grep '^watch:' "$H/bounded.err" || true)" "/usr/bin/base64 -b 76 of 200 MB, for the expected sizes: no timeout or watchdog kill"
 bounded base64 $(($(wc -c < "$H/zero.b64") - $(grep -c '^$' "$H/zero.b64" || true))) "-w 76 of 200 MB encodes it in chunks" "$MB200" -w 76
-bounded base64 "$(tr -d '\n' < "$H/zero.b64" | wc -c | tr -d ' ')" "-w 0 of 200 MB encodes it in chunks" "$MB200" -w 0
+W0="$(tr -d '\n' < "$H/zero.b64" | wc -c | tr -d ' ')"
+bounded base64 "$W0" "-w 0 of 200 MB encodes it in chunks" "$MB200" -w 0
 bounded base64 209715200 "-d of 200 MB decodes it in chunks" "cat \"\$H/zero.b64\"" -d # portability-ok: tests the shim's GNU -d
 
 bounded uniq 10 "--count of 3,000,000 equal lines holds one of them" "yes | /usr/bin/head -n 3000000" --count
 bounded uniq 6000000 "-D of 3,000,000 equal lines holds one of them" "yes | /usr/bin/head -n 3000000" -D
 
-# 100 MB as 1048576 lines of 100 bytes
 LINES100MB="yes $(printf '%099d' 0) | /usr/bin/head -n 1048576"
 holds_input tac 104857600 "100 MB of lines holds about only the input" "$LINES100MB"
 
-# perl's own sort costs about 64 bytes a line, so sort -V holds about 100 bytes a line beyond its input:
-#   100 MB of 100-byte lines would take about 200 MB
-# 100 MB as 104858 lines of 1000 bytes, the last one cut short
+# platform: perl 5.16's sort costs about 64 bytes a line, so 100 MB of 100-byte lines would take about 200 MB
 LONG100MB="yes $(printf '%0999d' 0) | /usr/bin/head -c 104857600"
 holds_input sort 104857601 "-V of 100 MB of 1000-byte lines holds about only the input" "$LONG100MB" -V
 

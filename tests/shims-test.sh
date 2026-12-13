@@ -1,6 +1,10 @@
 #!/bin/sh
 # platform: macOS-only -- the shims give an agent's Bash tool on Mac OS X 10.9 the GNU and modern-macOS behaviors its tools lack
 #   Each case states the expected output; when pkgsrc's GNU tool is installed, it is checked against that too.
+#   usage: tests/shims-test.sh
+#          Its helpers:
+#          arrives TOOL LABEL ARGS...: a writer that sends a line, then another 3 s later: the shim passes the first
+#            on as it comes, not after 64 KB or the end of its input (so `ping host | head --lines=3` ends)
 set -eu
 . "$(dirname "$0")/lib/harness.sh"
 h_setup
@@ -264,7 +268,6 @@ same sed "$L5" "2${NL}rc=0" "-n Np passes through" -n 2p
 same sed "aa${NL}" "X${NL}rc=0" "-E passes through" -E 's/(a)+/X/'
 same sed "a,+1${NL}" "b,+1${NL}rc=0" "a ,+ inside a substitution is left alone" 's/a,+1/b,+1/'
 
-# The streaming shims read 64 KB at a time: a line longer than that, and output that spans reads
 /usr/bin/perl -e 'print "a" x 100000, "\nb\nc\n"' > long
 h_assert_eq "100003 b" "$("$SB/head" --lines=2 long | wc -c | tr -d ' ') $("$SB/head" --lines=2 long | tail -n 1)" "head shim: --lines=2 prints a 100000-byte line whole, then the next"
 h_assert_eq 100001 "$("$SB/head" -q -n 1 long | wc -c | tr -d ' ')" "head shim: -q -n 1 stops at the end of a 100000-byte line"
@@ -274,13 +277,11 @@ h_assert_eq "100029 3" "$("$SB/cat" -nE long | wc -c | tr -d ' ') $("$SB/cat" -n
 "$SB/base64" -w 7 bin > bin.w7
 h_assert_eq "" "$(cmp bin.b7 bin.w7 2>&1)" "base64 shim: -w 7 of 200000 bytes wraps across reads as 10.9's -b 7 does"
 "$SB/base64" -d bin.b7 > bin.d # portability-ok: tests the shim's GNU -d
-h_assert_eq "" "$(cmp bin bin.d 2>&1)" "base64 shim: -d of 200000 bytes wrapped at 7 decodes them across reads"
+h_assert_eq "" "$(cmp bin bin.d 2>&1)" "base64 shim: -d of 200000 bytes wrapped at 7 decodes them across reads" # portability-ok: the message names the shim's GNU -d
 h_assert_eq "$(/usr/bin/base64 -i bin | tr -d '\n')" "$("$SB/base64" -w 0 bin)" "base64 shim: -w 0 of 200000 bytes matches 10.9's"
 same tac "${NL}a${NL}" "a${NL}${NL}rc=0" "an empty first line comes last"
 same uniq "a${NL}a${NL}a${NL}b${NL}" "a${NL}a${NL}a${NL}rc=0" "-D prints all three lines of a group" -D
 same uniq "a${NL}a${NL}a${NL}b${NL}" "      3 a${NL}      1 b${NL}rc=0" "--count counts a group of three" --count
-# arrives TOOL LABEL ARGS...: a writer that sends a line, then another 3 s later: the shim passes the first
-#   on as it comes, not after 64 KB or the end of its input (so `ping host | head --lines=3` ends)
 arrives() {
   _at=$1 _al=$2; shift 2
   _ao="$( (echo a; sleep 3; echo b) | /usr/bin/perl -e 'alarm 10; exec @ARGV' "$SB/$_at" "$@" 2>&1 | /usr/bin/perl -MTime::HiRes=time -e 'my $t = time; alarm 10; sysread(STDIN, my $c, 1); print time - $t < 1.5 ? "soon" : "late"')"

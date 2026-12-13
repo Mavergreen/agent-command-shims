@@ -51,27 +51,32 @@ binmode $out;
 
 sub key {
     my ($l) = @_;
-    $l =~ s/\n\z//;
-    $l =~ s/^(?:[ \t]*[^ \t]+){0,$o{f}}//;
-    $l = substr $l, $o{s} if length $l >= $o{s};
+    chop $l;
+    $l =~ s/^(?:[ \t]*[^ \t]+){0,$o{f}}// if $o{f};
+    $l = substr $l, $o{s} if $o{s} && length $l >= $o{s};
     $l = substr $l, 0, $o{w} if defined $o{w};
     return $o{i} ? lc $l : $l;
 }
-my @group;
+# Streams: holds a group's first line and its count, not the group; -D prints the rest as they come.
+# Lines are compared whole, so it holds a line at a time: one endless line grows.
+my ($first, $n) = (undef, 0);
 sub flush {
-    return unless @group;
-    my $n = @group;
-    if ($o{D}) { print {$out} @group if $n > 1 }
-    elsif (($o{d} && $n < 2) || ($o{u} && $n > 1)) { }
-    else { print {$out} $o{c} ? sprintf('%7d ', $n) : '', $group[0] }
-    @group = ();
+    return unless $n;
+    if ($o{D} || ($o{d} && $n < 2) || ($o{u} && $n > 1)) { }
+    else { print {$out} $o{c} ? sprintf('%7d ', $n) : '', $first }
 }
+my $whole = !$o{f} && !$o{s} && !defined $o{w} && !$o{i};
 my $last;
 while (my $line = <$in>) {
-    $line .= "\n" unless $line =~ /\n\z/;
-    my $k = key($line);
-    flush() if defined $last && $k ne $last;
-    push @group, $line;
+    $line .= "\n" unless substr($line, -1) eq "\n";
+    my $k = $whole ? $line : key($line);
+    if (defined $last && $k eq $last) {
+        $n++;
+        print {$out} $n == 2 ? $first : '', $line if $o{D};
+    } else {
+        flush();
+        ($first, $n) = ($line, 1);
+    }
     $last = $k;
 }
 flush();

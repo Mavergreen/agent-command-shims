@@ -276,5 +276,7 @@ h_assert_eq "" "$(cmp bin.b7 bin.w7 2>&1)" "base64 shim: -w 7 of 200000 bytes wr
 "$SB/base64" -d bin.b7 > bin.d # portability-ok: tests the shim's GNU -d
 h_assert_eq "" "$(cmp bin bin.d 2>&1)" "base64 shim: -d of 200000 bytes wrapped at 7 decodes them across reads"
 h_assert_eq "$(/usr/bin/base64 -i bin | tr -d '\n')" "$("$SB/base64" -w 0 bin)" "base64 shim: -w 0 of 200000 bytes matches 10.9's"
+same uniq "a${NL}a${NL}a${NL}b${NL}" "a${NL}a${NL}a${NL}rc=0" "-D prints all three lines of a group" -D
+same uniq "a${NL}a${NL}a${NL}b${NL}" "      3 a${NL}      1 b${NL}rc=0" "--count counts a group of three" --count
 
 h_done

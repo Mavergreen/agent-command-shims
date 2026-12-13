@@ -137,7 +137,11 @@ bounded base64 $(($(wc -c < "$H/zero.b64") - $(grep -c '^$' "$H/zero.b64" || tru
 bounded base64 "$(tr -d '\n' < "$H/zero.b64" | wc -c | tr -d ' ')" "-w 0 of 200 MB encodes it in chunks" "$MB200" -w 0
 bounded base64 209715200 "-d of 200 MB decodes it in chunks" "cat \"\$H/zero.b64\"" -d # portability-ok: tests the shim's GNU -d
 
+bounded uniq 10 "--count of 3,000,000 equal lines holds one of them" "yes | /usr/bin/head -n 3000000" --count
+bounded uniq 6000000 "-D of 3,000,000 equal lines holds one of them" "yes | /usr/bin/head -n 3000000" -D
+
 pipe_closes cat "-nE of endless lines" "yes" -nE
 pipe_closes base64 "-w 76 of endless input" "cat /dev/zero" -w 76
+pipe_closes uniq "-D of endless equal lines" "yes" -D
 
 h_done

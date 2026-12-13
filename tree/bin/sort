@@ -3,15 +3,15 @@
 #   so a sort that asks for -V (version) or -h (human sizes), globally or in a -k key, is done here as GNU
 #   coreutils 9 does it, with -b -d -f -i -M -n -g -r -s -u -t -k -o -z; byte order stands in for the
 #   locale's collation. Any other sort is /usr/bin/sort.
-__cc_p=
-for __cc_a in "$@"; do
-  case "$__cc_p:$__cc_a" in
+__sh_p=
+for __sh_a in "$@"; do
+  case "$__sh_p:$__sh_a" in
     *:--) break ;;
     -k:*[Vh]*|*:--key=*[Vh]*|*:--version-sort|*:--human-numeric-sort|*:--sort=*) exec /usr/bin/perl -x "$0" "$@" ;;
     *:--*) ;;
     *:-*[Vh]*) exec /usr/bin/perl -x "$0" "$@" ;;
   esac
-  __cc_p=$__cc_a
+  __sh_p=$__sh_a
 done
 exec /usr/bin/sort "$@"
 #!/usr/bin/perl

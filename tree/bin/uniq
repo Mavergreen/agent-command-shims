@@ -3,8 +3,8 @@
 #   usage: uniq [-c|-D] [-d] [-u] [-i] [-f N] [-s N] [-w N] [INPUT [OUTPUT]]   as GNU's: -w compares at most
 #          N characters, after -f's fields and -s's characters; -D prints every line of each repeated group.
 #          Without -w, -D or a long option, it is /usr/bin/uniq.
-for __cc_a in "$@"; do
-  case "$__cc_a" in
+for __sh_a in "$@"; do
+  case "$__sh_a" in
     --) break ;;
     --?*|-*[wD]*) exec /usr/bin/perl -x "$0" "$@" ;;
   esac

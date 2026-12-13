@@ -3,13 +3,13 @@
 #   usage: cat [-AbeEnstTuv] [FILE]...   as GNU's: -A is -vET, -E ends each line with $, -T shows tabs as ^I,
 #          -e is -vE, -t is -vT, and -v shows byte 0377 as M-^?, which 10.9's passes through. Without any of
 #          those or a long option, it is /bin/cat.
-__cc_op=0
-for __cc_a in "$@"; do
-  case "$__cc_a" in
+__sh_op=0
+for __sh_a in "$@"; do
+  case "$__sh_a" in
     --) break ;;
     --?*|-*[AETetv]*) exec /usr/bin/perl -x "$0" "$@" ;;
-    -?*) [ "$__cc_op" -eq 0 ] || exec /usr/bin/perl -x "$0" "$@" ;;
-    *) __cc_op=1 ;;
+    -?*) [ "$__sh_op" -eq 0 ] || exec /usr/bin/perl -x "$0" "$@" ;;
+    *) __sh_op=1 ;;
   esac
 done
 exec /bin/cat "$@"

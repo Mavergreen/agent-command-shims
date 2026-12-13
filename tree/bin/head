@@ -3,16 +3,16 @@
 #   usage: head [-n [-]N | -c [-]N | -N] [-q|-v] [FILE]...   as GNU's: 0 prints nothing, -N all but the last N
 #          A positive line count streams here in chunks, since 10.9's head holds a whole line however long it is.
 #          Anything else 10.9's head takes as is goes to /usr/bin/head.
-__cc_p=
-for __cc_a in "$@"; do
-  case "$__cc_p:$__cc_a" in
+__sh_p=
+for __sh_a in "$@"; do
+  case "$__sh_p:$__sh_a" in
     *:--) break ;;
     -[nc]:0*|-[nc]:-*|*:-[nc]0*|*:-[nc]-*|*:-0|*:--?*|*:-[qv]) exec /usr/bin/perl -x "$0" "$@" ;;
     -n:[1-9]*|*:-n[1-9]*|*:-[1-9]*)
-      __cc_n=${__cc_a#-}; __cc_n=${__cc_n#n}
-      case "$__cc_n" in *[!0-9]*) ;; *) exec /usr/bin/perl -x "$0" "$@" ;; esac ;;
+      __sh_n=${__sh_a#-}; __sh_n=${__sh_n#n}
+      case "$__sh_n" in *[!0-9]*) ;; *) exec /usr/bin/perl -x "$0" "$@" ;; esac ;;
   esac
-  __cc_p=$__cc_a
+  __sh_p=$__sh_a
 done
 exec /usr/bin/head "$@"
 #!/usr/bin/perl

@@ -4,16 +4,16 @@
 #   a numeric N,+M address becomes N,N+M. After -i, an empty argument or one starting with . or ~ is 10.9's
 #   backup suffix; anything else is GNU's next argument, with no backup (so -i -e no longer leaves FILE-e).
 #   GNU-only features beyond those (-s, -z, \+ in basic regexps, /re/,+M, 0,/re/) are still 10.9's errors.
-__cc_p=
-for __cc_a in "$@"; do
-  case "$__cc_p" in
-    -*i) case "$__cc_a" in ''|.*|~*) ;; *) exec /usr/bin/perl -x "$0" "$@" ;; esac ;;
+__sh_p=
+for __sh_a in "$@"; do
+  case "$__sh_p" in
+    -*i) case "$__sh_a" in ''|.*|~*) ;; *) exec /usr/bin/perl -x "$0" "$@" ;; esac ;;
   esac
-  case "$__cc_a" in
+  case "$__sh_a" in
     --) break ;;
     --?*|-*[ru]*|*,+[0-9]*) exec /usr/bin/perl -x "$0" "$@" ;;
   esac
-  __cc_p=$__cc_a
+  __sh_p=$__sh_a
 done
 exec /usr/bin/sed "$@"
 #!/usr/bin/perl

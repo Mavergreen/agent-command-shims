@@ -3,8 +3,8 @@
 #   usage: base64 [-d|--decode] [-w COLS|--wrap=COLS] [FILE]   as GNU's; -w 0 neither wraps nor ends the line
 #          10.9's -D, -b COLS, -i FILE and -o FILE work alongside them. Without -d or -w, it is /usr/bin/base64,
 #          which does not wrap.
-for __cc_a in "$@"; do
-  case "$__cc_a" in
+for __sh_a in "$@"; do
+  case "$__sh_a" in
     -d|--decode|-w*|--wrap|--wrap=*) exec /usr/bin/perl -x "$0" "$@" ;;
   esac
 done

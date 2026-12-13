@@ -2,8 +2,8 @@
 # platform: macOS-only -- Mac OS X 10.9's readlink has no -f, -e or -m
 #   usage: readlink -f|-e|-m [-n] [-q|-s|-v] [-z] FILE...   as GNU's (see canonical.pl); quiet on failure unless -v
 #          Without -f, -e or -m, /usr/bin/readlink prints the link itself.
-for __cc_a in "$@"; do
-  case "$__cc_a" in
+for __sh_a in "$@"; do
+  case "$__sh_a" in
     --) break ;;
     --?*|-*[fem]*) exec /usr/bin/perl -x "$0" "$@" ;;
   esac

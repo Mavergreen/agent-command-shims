@@ -144,6 +144,12 @@ bounded uniq 6000000 "-D of 3,000,000 equal lines holds one of them" "yes | /usr
 LINES100MB="yes $(printf '%099d' 0) | /usr/bin/head -n 1048576"
 holds_input tac 104857600 "100 MB of lines holds about only the input" "$LINES100MB"
 
+# perl's own sort costs about 64 bytes a line, so sort -V holds about 100 bytes a line beyond its input:
+#   100 MB of 100-byte lines would take about 200 MB
+# 100 MB as 104858 lines of 1000 bytes, the last one cut short
+LONG100MB="yes $(printf '%0999d' 0) | /usr/bin/head -c 104857600"
+holds_input sort 104857601 "-V of 100 MB of 1000-byte lines holds about only the input" "$LONG100MB" -V
+
 pipe_closes cat "-nE of endless lines" "yes" -nE
 pipe_closes base64 "-w 76 of endless input" "cat /dev/zero" -w 76
 pipe_closes uniq "-D of endless equal lines" "yes" -D

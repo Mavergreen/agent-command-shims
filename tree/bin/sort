@@ -225,24 +225,48 @@ sub keyscmp {
     return 0;
 }
 
-my @lines;
+# Holds the input in reads of 1 MB cut after their last $eol, so each holds whole lines, rather than as one
+# string, which would be copied as it grew, or a string a line, which costs over 100 bytes a line. Sorts line
+# numbers, with each line's read and offset packed in $at: about 50 bytes a line beyond the line itself.
+my ($carry, @chunks) = ('');
 for my $f (@files ? @files : '-') {
     my $in;
     if ($f eq '-') { $in = \*STDIN }
     elsif (!open($in, '<', $f)) { print STDERR "sort: $f: No such file or directory\n"; exit 2 }
     binmode $in;
-    local $/ = $eol;
-    while (my $l = <$in>) { $l =~ s/\Q$eol\E\z//; push @lines, $l }
+    my $buf;
+    while (read($in, $buf, 1048576)) {
+        my $cut = rindex($buf, $eol) + 1;
+        if ($cut) { push @chunks, $carry . substr($buf, 0, $cut); $carry = substr($buf, $cut) } else { $carry .= $buf }
+    }
+    push @chunks, $carry . $eol if length $carry;
+    $carry = '';
 }
-my @sorted = sort {
-    keyscmp($a, $b) || ($stable || $unique ? 0 : $g{r} ? $b cmp $a : $a cmp $b)
-} @lines;
-if ($unique) {
-    my @u;
-    for (@sorted) { push @u, $_ unless @u && keyscmp($u[-1], $_) == 0 }
-    @sorted = @u;
+my ($at, $AT) = ('', length pack 'NJ', 0, 0);
+for my $c (0 .. $#chunks) {
+    my $p = 0;
+    while ($p < length $chunks[$c]) { $at .= pack 'NJ', $c, $p; $p = index($chunks[$c], $eol, $p) + 1 }
 }
+my $n = length($at) / $AT;
+sub line {
+    my ($c, $s) = unpack 'NJ', substr($at, $_[0] * $AT, $AT);
+    my ($d, $e) = $_[0] + 1 < $n ? unpack('NJ', substr($at, ($_[0] + 1) * $AT, $AT)) : (-1);
+    substr($chunks[$c], $s, ($d == $c ? $e : length $chunks[$c]) - $s - 1);
+}
+my @order;
+$#order = $n - 1;
+$order[$_] = $_ for 0 .. $n - 1;
+@order = sort {
+    my ($x, $y) = (line($a), line($b));
+    keyscmp($x, $y) || ($stable || $unique ? 0 : $g{r} ? $y cmp $x : $x cmp $y)
+} @order;
 my $fh = \*STDOUT;
 if (defined $out) { open($fh, '>', $out) or do { print STDERR "sort: $out: $!\n"; exit 2 } }
 binmode $fh;
-print {$fh} map { $_ . $eol } @sorted;
+my $prev;
+for (@order) {
+    my $l = line($_);
+    next if $unique && defined $prev && keyscmp($prev, $l) == 0;
+    print {$fh} $l, $eol;
+    $prev = $l;
+}

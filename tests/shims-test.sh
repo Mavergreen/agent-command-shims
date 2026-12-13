@@ -1,10 +1,10 @@
 #!/bin/sh
-# platform: macOS-only -- the shims give Claude Code's Bash tool on Mac OS X 10.9 the GNU and modern-macOS behaviors its tools lack
+# platform: macOS-only -- the shims give an agent's Bash tool on Mac OS X 10.9 the GNU and modern-macOS behaviors its tools lack
 #   Each case states the expected output; when pkgsrc's GNU tool is installed, it is checked against that too.
 set -eu
 . "$(dirname "$0")/lib/harness.sh"
 h_setup
-SB="$H/root/usr/local/mavergreen/claude-code/libexec/claude-code/shell-bin"
+SB="$H_REPO/tree/bin"
 NL='
 '
 mkdir -p "$H/w"
@@ -145,7 +145,7 @@ shim head "" "head: nonexistent: No such file or directory${NL}rc=1" "-n -1 with
 # bounded TOOL BYTES_OUT LABEL CMD...: CMD's output piped into the shim ends within 20s, the shim puts out
 #   BYTES_OUT bytes and exits 0, and its resident memory stays under 64 MB. Each case is a stream that is
 #   endless or too big to hold: on 2026-12-13 `head -c 0 /dev/zero` read /dev/zero into memory until it
-#   held 35 GB and the kernel suspended every Claude session.
+#   held 35 GB and the kernel suspended every session on the machine.
 bounded() {
   _bt=$1 _bw=$2 _bl=$3 _bc=$4; shift 4
   _bo="$(set +e; sh -c "$_bc" 2>/dev/null | /usr/bin/time -l /usr/bin/perl -e 'alarm 20; exec @ARGV' "$SB/$_bt" "$@" 2>"$H/bounded.err" | wc -c | tr -d ' ')"

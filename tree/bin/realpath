@@ -5,7 +5,7 @@
 use strict;
 use warnings;
 use File::Basename ();
-my $lib = File::Basename::dirname($0) . '/../canonical.pl';
+my $lib = File::Basename::dirname($0) . '/../lib/canonical.pl';
 require $lib;
 
 my %long = ('canonicalize-existing' => 'e', 'canonicalize-missing' => 'm', quiet => 'q', strip => 's',

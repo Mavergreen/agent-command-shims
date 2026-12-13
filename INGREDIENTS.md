@@ -20,7 +20,7 @@ This product is **its own upstream**: nothing external releases it.
 
 ## Trust
 
-- trust: none: shell scripts only; no TLS, no network
+- trust: none: sh and stock /usr/bin/perl scripts; no TLS, no network
 
 ## Upstream release notes
 

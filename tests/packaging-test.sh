@@ -1,0 +1,90 @@
+#!/bin/sh
+# platform: host-agnostic -- shipyard's stage_standalone.sh, pkg_read.sh and stevedore build and read the pkg on any host;
+#   the install steps run against a temporary target root, never "/"
+#   usage: packaging-test.sh
+#          Builds the standalone archive and the pkg derived from it, at a stand-in version, and checks
+#          both: the archive passes check-standalone-archive.sh and holds tree/ as committed; the pkg
+#          installs every command under usr/local/mavergreen/shims/bin/ with lib/canonical.pl beside it,
+#          its manifest keeps bin/ out of the link farm, and installed into a scratch root, linking it
+#          leaves /usr/local/mavergreen/bin empty while the commands run from the tree.
+#          SHIMS_UPDATER_APP names a shims-updater.app built by shipyard's build_updater.sh; without it
+#          the pkg carries a stand-in with the registry's identity, which is all stage_product.sh reads.
+set -eu
+. "$(dirname "$0")/lib/harness.sh"
+h_setup
+. "$H_REPO/build/msc.sh"
+PR="$SHIPYARD_SCRIPTS/pkg_read.sh"
+SD="$(sh "$SHIPYARD_SCRIPTS/fetch_stevedore.sh")"
+# spec: shipyard scripts/mavergreen.sh -- without PlistBuddy, link reads each manifest with $STEVEDORE
+STEVEDORE=$SD; export STEVEDORE
+limit() { /usr/bin/perl -e 'alarm 120; exec @ARGV or die "exec $ARGV[0]: $!\n"' "$@"; }
+
+V=20261010.1
+SAN="shims-$V-macos-x86_64.tar.gz"
+
+APP="${SHIMS_UPDATER_APP:-}"
+if [ -z "$APP" ]; then
+  APP="$H/updater/shims-updater.app"
+  mkdir -p "$APP/Contents"
+  printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
+    "<key>CFBundleIdentifier</key><string>$(sh "$SHIPYARD_SCRIPTS/product-name.sh" updater-bundle-id shims)</string>" \
+    "<key>SUFeedURL</key><string>$(sh "$SHIPYARD_SCRIPTS/product-name.sh" feed shims)</string>" \
+    "<key>CFBundleShortVersionString</key><string>$V</string><key>CFBundleVersion</key><string>$V</string>" \
+    '</dict></plist>' > "$APP/Contents/Info.plist"
+fi
+
+git -C "$H_REPO" ls-files tree/bin | sed 's|^tree/bin/||' | LC_ALL=C sort > "$H/commands"
+h_assert_eq 16 "$(wc -l < "$H/commands" | tr -d ' ')" "tree/bin holds the 16 shims"
+
+rc=0; sa="$(limit sh "$H_REPO/packaging/build-standalone.sh" "$V" "$H/dist" 2>"$H/bs.err")" || rc=$?
+h_assert_eq 0 "$rc" "build-standalone.sh builds the archive: $(cat "$H/bs.err")"
+h_assert_eq "$H/dist/$SAN" "$sa" "build-standalone.sh prints the archive's path, and only that"
+rc=0; out="$(limit sh "$SHIPYARD_SCRIPTS/check-standalone-archive.sh" --repo "$H_REPO" "$H/dist/$SAN" 2>&1)" || rc=$?
+h_assert_eq 0 "$rc" "check-standalone-archive.sh accepts the archive: $out"
+tar -tzf "$H/dist/$SAN" 2>/dev/null | sed 's|/$||' | LC_ALL=C sort > "$H/sa.list" || :
+{ printf '%s\n' "shims-$V" "shims-$V/bin" "shims-$V/lib"
+  git -C "$H_REPO" ls-files tree | sed "s|^tree/|shims-$V/|"
+} | LC_ALL=C sort > "$H/sa.want"
+rc=0; d="$(diff "$H/sa.want" "$H/sa.list" 2>&1)" || rc=$?
+h_assert_eq 0 "$rc" "the archive is shims-$V/ holding tree/ as committed, bin/ and lib/: $d"
+
+rc=0; pkg="$(limit sh "$H_REPO/packaging/build-pkg.sh" "$APP" "$V" "$H/dist" "$H/dist/$SAN" 2>"$H/bp.err")" || rc=$?
+h_assert_eq 0 "$rc" "build-pkg.sh derives the pkg from the archive: $(cat "$H/bp.err")"
+h_assert_eq "$H/dist/shims-$V.pkg" "$pkg" "build-pkg.sh prints the pkg's path, and only that"
+rc=0; out="$(limit sh "$H_REPO/packaging/verify-pkg.sh" "$H/dist/shims-$V.pkg" 2>&1)" || rc=$?
+h_assert_eq 0 "$rc" "verify-pkg.sh accepts the pkg: $out"
+
+sh "$PR" expand "$H/dist/shims-$V.pkg" "$H/x" 2>/dev/null || :
+sh "$PR" list "$H/x" dev.mavergreen.shims > "$H/list" 2>/dev/null || :
+sed -n 's|^\./usr/local/mavergreen/shims/bin/\([^/	]*\)	1007[0-7][0-7].*|\1|p' "$H/list" | LC_ALL=C sort > "$H/pkg.commands"
+rc=0; d="$(diff "$H/commands" "$H/pkg.commands" 2>&1)" || rc=$?
+h_assert_eq 0 "$rc" "the pkg installs every shim, executable, under usr/local/mavergreen/shims/bin/: $d"
+h_assert_eq 1 "$(grep -c '^\./usr/local/mavergreen/shims/lib/canonical\.pl	' "$H/list" || :)" "the pkg installs lib/canonical.pl beside bin/"
+h_assert_eq "dev.mavergreen.shims
+shims
+$V
+bin/" "$(sh "$PR" plist "$H/x" identifier product version exports-exclude:0 2>&1)" "the manifest names shims at $V and keeps bin/ out of the link farm"
+rc=0; sh "$PR" plist "$H/x" exports-exclude:1 >/dev/null 2>&1 || rc=$?
+h_assert_eq 1 "$rc" "exports-exclude holds bin/ alone"
+h_assert_eq "distribution os-version-min 10.9.5" "$(sh "$PR" facts "$H/dist/shims-$V.pkg" 2>/dev/null | grep '^distribution os-version-min ' || :)" "the pkg's install floor is 10.9.5"
+
+# A target root, filled the way Installer fills one: preinstall, then each component's payload, then postinstall.
+ROOT="$H/root"; mkdir "$ROOT"
+C="$H/x/shims-component.pkg"; B="$H/x/mavergreen-base.pkg"
+rc=0
+{ sh "$C/Scripts/preinstall" pkg dest "$ROOT" \
+  && sh "$PR" payload "$H/x" dev.mavergreen.base "$ROOT" \
+  && sh "$PR" payload "$H/x" dev.mavergreen.shims "$ROOT" \
+  && sh "$B/Scripts/postinstall" pkg dest "$ROOT" \
+  && sh "$C/Scripts/postinstall" pkg dest "$ROOT"; } > "$H/install.log" 2>&1 || rc=$?
+h_assert_eq 0 "$rc" "the pkg's install scripts run against a scratch root: $(cat "$H/install.log")"
+rc=0; out="$(limit "$ROOT/usr/local/bin/mavergreen" --root "$ROOT" link shims 2>&1)" || rc=$?
+h_assert_eq 0 "$rc" "mavergreen --root ROOT link shims succeeds: $out"
+h_assert_eq "" "$(ls -A "$ROOT/usr/local/mavergreen/bin" 2>/dev/null || :)" "linking shims puts nothing in /usr/local/mavergreen/bin"
+P="$ROOT/usr/local/mavergreen/shims"
+ls "$P/bin" 2>/dev/null | LC_ALL=C sort > "$H/installed"
+rc=0; d="$(diff "$H/commands" "$H/installed" 2>&1)" || rc=$?
+h_assert_eq 0 "$rc" "every shim is installed in shims/bin: $d"
+rc=0; out="$(cd "$H" && limit "$P/bin/realpath" -m root/a/../b 2>&1)" || rc=$?
+h_assert_eq "0 $ROOT/b" "$rc $out" "the installed realpath finds lib/canonical.pl from its own location"
+h_done

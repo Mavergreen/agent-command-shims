@@ -12,7 +12,8 @@ SB="$H_REPO/tree/bin"
 #   its own process group, PROGRAM's stdout this one's and its stderr ERRFILE. Every 0.2 s it reads both
 #   groups' resident memory and kills both once any process holds more than 262144 KB; it kills both after
 #   SECONDS, and with a STOP over 0, kills CMD's group after STOP seconds so PROGRAM sees the end of its input.
-#   Each kill leaves a line in ERRFILE that says so. Exits with PROGRAM's status.
+#   Each kill leaves a line in ERRFILE that says so. Each child also runs under alarm, and a sentinel kills
+#   both groups if this script dies, however it dies. Exits with PROGRAM's status.
 cat > "$H/watch.pl" <<'EOF'
 use strict;
 use warnings;
@@ -20,6 +21,8 @@ use POSIX ();
 use Time::HiRes ();
 my ($limit, $stop, $err, $cmd, @prog) = @ARGV;
 my $cap = 262144;
+# a backstop: each child dies of SIGALRM a second after SECONDS, should this script not be there to kill it
+my $alarm = 'alarm ' . ($limit + 1) . '; exec @ARGV or exit 127';
 open(my $t, '>', $err) or die "watch: $err: $!\n";
 close $t;
 sub note { open(my $e, '>>', $err) or die "watch: $err: $!\n"; print {$e} "watch: @_\n"; close $e }
@@ -30,7 +33,7 @@ if (!$prod) {
     setpgrp(0, 0); close $r;
     open(STDOUT, '>&', $w) or POSIX::_exit(127);
     open(STDERR, '>', '/dev/null') or POSIX::_exit(127);
-    exec '/bin/sh', '-c', $cmd or POSIX::_exit(127);
+    exec '/usr/bin/perl', '-e', $alarm, '/bin/sh', '-c', $cmd or POSIX::_exit(127);
 }
 setpgrp($prod, $prod);
 my $tool = fork;
@@ -39,11 +42,23 @@ if (!$tool) {
     setpgrp(0, 0); close $w;
     open(STDIN, '<&', $r) or POSIX::_exit(127);
     open(STDERR, '>>', $err) or POSIX::_exit(127);
-    exec '/usr/bin/time', '-l', @prog or POSIX::_exit(127);
+    exec '/usr/bin/time', '-l', '/usr/bin/perl', '-e', $alarm, @prog or POSIX::_exit(127);
 }
 setpgrp($tool, $tool);
 close $r; close $w;
 sub stop_all { kill 'KILL', -$tool, -$prod }
+# The sentinel kills both groups if this script dies before saying it is done, even of SIGKILL: it holds the
+# only read end of a pipe whose only write end is here.
+pipe(my $sr, my $sw) or do { stop_all(); die "watch: pipe: $!\n" };
+my $sentinel = fork;
+defined $sentinel or do { stop_all(); die "watch: fork: $!\n" };
+if (!$sentinel) {
+    $SIG{$_} = 'IGNORE' for qw(INT TERM HUP);
+    close $sw;
+    sysread($sr, my $done, 1) or kill 'KILL', -$tool, -$prod;
+    POSIX::_exit(0);
+}
+close $sr;
 $SIG{$_} = sub { stop_all(); exit 1 } for qw(INT TERM HUP);
 my ($t0, $stopped, $status) = (Time::HiRes::time(), 0);
 while (1) {
@@ -62,6 +77,9 @@ while (1) {
 }
 kill 'KILL', -$prod;
 waitpid($prod, 0);
+syswrite($sw, 'x');
+close $sw;
+waitpid($sentinel, 0);
 exit($status & 127 ? 128 + ($status & 127) : $status >> 8);
 EOF
 

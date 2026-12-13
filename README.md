@@ -15,8 +15,9 @@ status are unchanged.
 The shims are for coding agents only. They are not on your PATH, and the package links nothing into
 `/usr/local/mavergreen/bin`. It installs them in `/usr/local/mavergreen/shims/bin`.
 
-Claude Code, Codex, Pi, Antigravity CLI and Prospero each put that directory (or the copy bundled in their
-own standalone archive) first on the PATH of the shell they give their agent. You do not set anything up.
+Once Claude Code, Codex, Pi, Antigravity CLI or Prospero uses the shims, it puts that directory (or the copy
+bundled in its own standalone archive) first on the PATH of the shell it gives its agent. You do not set
+anything up.
 
 ## On your own PATH
 
@@ -24,8 +25,7 @@ To use the shims yourself, put the directory first on your PATH:
 
     PATH=/usr/local/mavergreen/shims/bin:$PATH
 
-Two calls then behave differently from 10.9's own tools. They are the only calls the shims change that 10.9
-accepts.
+These calls are read the GNU way, where 10.9's own tools read them differently:
 
 - `sed -i SUFFIX`: when the argument after `-i` is not empty and does not start with `.` or `~`, it is GNU's
   next argument, and no backup is made. `sed -i -e s/a/A/ file` edits `file` and leaves nothing
@@ -36,8 +36,15 @@ accepts.
 
 ## What they hold in memory
 
-On endless or huge input the shims stay under 64 MB, except these.
+The shims' own code stays under 64 MB on endless or huge input, except these. A call the shim hands to 10.9's
+own tool behaves as that tool does.
 
 - `sort` and `tac` hold their whole input. `tac` takes about the input's size plus 6 MB. `sort -V` and `sort -h`
   take about twice the input's size on lines of 100 bytes.
 - `head -n -N` and `head -c -N` (all but the last N) hold the last N lines or bytes before printing them.
+- One endless line with no newline grows without limit in these calls:
+  - `head -n N` (10.9's `head`; it reached 287 MB in the test before it was killed);
+  - plain `sort` (10.9's `sort`; 379 MB);
+  - `head -n -N`, as GNU's does;
+  - `uniq -w`, `uniq -D` and `uniq` with a long option, which hold one line at a time. Plain `uniq` is 10.9's
+    and stays small.

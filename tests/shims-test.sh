@@ -279,5 +279,15 @@ h_assert_eq "$(/usr/bin/base64 -i bin | tr -d '\n')" "$("$SB/base64" -w 0 bin)" 
 same tac "${NL}a${NL}" "a${NL}${NL}rc=0" "an empty first line comes last"
 same uniq "a${NL}a${NL}a${NL}b${NL}" "a${NL}a${NL}a${NL}rc=0" "-D prints all three lines of a group" -D
 same uniq "a${NL}a${NL}a${NL}b${NL}" "      3 a${NL}      1 b${NL}rc=0" "--count counts a group of three" --count
+# arrives TOOL LABEL ARGS...: a writer that sends a line, then another 3 s later: the shim passes the first
+#   on as it comes, not after 64 KB or the end of its input (so `ping host | head --lines=3` ends)
+arrives() {
+  _at=$1 _al=$2; shift 2
+  _ao="$( (echo a; sleep 3; echo b) | /usr/bin/perl -e 'alarm 10; exec @ARGV' "$SB/$_at" "$@" 2>&1 | /usr/bin/perl -MTime::HiRes=time -e 'my $t = time; alarm 10; sysread(STDIN, my $c, 1); print time - $t < 1.5 ? "soon" : "late"')"
+  h_assert_eq soon "$_ao" "$_at shim: $_al: the first line comes as it is written"
+}
+arrives head "--lines=2" --lines=2
+arrives head "-q -n 2" -q -n 2
+arrives head "--bytes=100" --bytes=100
 
 h_done

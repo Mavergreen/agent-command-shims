@@ -47,18 +47,21 @@ for my $f (@files) {
     # count holds whole lines, so one endless line grows, as in GNU's head.
     if ($count == 0) {
     } elsif ($bytes && $count > 0) {
+        local $| = 1;
         my ($left, $buf) = ($count);
-        while ($left > 0 && (my $got = read($in, $buf, $left < 65536 ? $left : 65536))) { print $buf; $left -= $got }
+        while ($left > 0 && (my $got = sysread($in, $buf, $left < 65536 ? $left : 65536))) { print $buf; $left -= $got }
     } elsif ($bytes) {
         my ($keep, $held, $buf) = (-$count, '');
-        while (read($in, $buf, 65536)) {
+        while (sysread($in, $buf, 65536)) {
             $held .= $buf;
             if (length $held > $keep) { print substr($held, 0, length($held) - $keep); $held = substr($held, -$keep) }
         }
     } elsif ($count > 0) {
-        # reads chunks, not lines, so that one endless line streams: prints up to the Nth newline
+        # reads chunks, not lines, so that one endless line streams: prints up to the Nth newline, and
+        # sysread and autoflush pass on what a slow writer sends as it comes
+        local $| = 1;
         my ($left, $buf, $p) = ($count);
-        while ($left > 0 && read($in, $buf, 65536)) {
+        while ($left > 0 && sysread($in, $buf, 65536)) {
             $p = -1;
             $left-- while $left > 0 && ($p = index($buf, "\n", $p + 1)) >= 0;
             print $left ? $buf : substr($buf, 0, $p + 1);

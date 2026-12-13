@@ -1,0 +1,129 @@
+#!/bin/sh
+# platform: macOS-only -- the shims must stream on 10.9: on 2026-12-12 and 2026-12-13 a shim read /dev/zero
+#   into memory until it held 35 GB, and the kernel suspended every session on the machine. Each case feeds
+#   a stream that is endless or too big to hold, under a time limit and a watchdog that kills the shim at
+#   256 MB of resident memory, since Darwin does not enforce ulimit -v.
+set -eu
+. "$(dirname "$0")/lib/harness.sh"
+h_setup
+SB="$H_REPO/tree/bin"
+
+# watch.pl SECONDS STOP ERRFILE CMD PROGRAM ARGS...: runs sh -c CMD into /usr/bin/time -l PROGRAM ARGS, each in
+#   its own process group, PROGRAM's stdout this one's and its stderr ERRFILE. Every 0.2 s it reads both
+#   groups' resident memory and kills both once any process holds more than 262144 KB; it kills both after
+#   SECONDS, and with a STOP over 0, kills CMD's group after STOP seconds so PROGRAM sees the end of its input.
+#   Each kill leaves a line in ERRFILE that says so. Exits with PROGRAM's status.
+cat > "$H/watch.pl" <<'EOF'
+use strict;
+use warnings;
+use POSIX ();
+use Time::HiRes ();
+my ($limit, $stop, $err, $cmd, @prog) = @ARGV;
+my $cap = 262144;
+open(my $t, '>', $err) or die "watch: $err: $!\n";
+close $t;
+sub note { open(my $e, '>>', $err) or die "watch: $err: $!\n"; print {$e} "watch: @_\n"; close $e }
+pipe(my $r, my $w) or die "watch: pipe: $!\n";
+my $prod = fork;
+defined $prod or die "watch: fork: $!\n";
+if (!$prod) {
+    setpgrp(0, 0); close $r;
+    open(STDOUT, '>&', $w) or POSIX::_exit(127);
+    open(STDERR, '>', '/dev/null') or POSIX::_exit(127);
+    exec '/bin/sh', '-c', $cmd or POSIX::_exit(127);
+}
+setpgrp($prod, $prod);
+my $tool = fork;
+defined $tool or do { kill 'KILL', -$prod; die "watch: fork: $!\n" };
+if (!$tool) {
+    setpgrp(0, 0); close $w;
+    open(STDIN, '<&', $r) or POSIX::_exit(127);
+    open(STDERR, '>>', $err) or POSIX::_exit(127);
+    exec '/usr/bin/time', '-l', @prog or POSIX::_exit(127);
+}
+setpgrp($tool, $tool);
+close $r; close $w;
+sub stop_all { kill 'KILL', -$tool, -$prod }
+$SIG{$_} = sub { stop_all(); exit 1 } for qw(INT TERM HUP);
+my ($t0, $stopped, $status) = (Time::HiRes::time(), 0);
+while (1) {
+    if (waitpid($tool, POSIX::WNOHANG()) == $tool) { $status = $?; last }
+    my $el = Time::HiRes::time() - $t0;
+    if ($stop > 0 && !$stopped && $el >= $stop) { kill 'KILL', -$prod; $stopped = 1 }
+    if ($el >= $limit) { note("timed out after $limit s"); stop_all() }
+    for (`/bin/ps -axo pgid=,rss=`) {
+        my ($g, $rss) = split;
+        next unless defined $rss && ($g == $tool || $g == $prod) && $rss > $cap;
+        note("watchdog killed the shim at $rss KB of resident memory, over $cap KB");
+        stop_all();
+        last;
+    }
+    Time::HiRes::sleep(0.2);
+}
+kill 'KILL', -$prod;
+waitpid($prod, 0);
+exit($status & 127 ? 128 + ($status & 127) : $status >> 8);
+EOF
+
+# run PROGRAM STOP CMD ARGS...: CMD's output into PROGRAM under watch.pl's 20 s limit; sets _bo to the bytes
+#   PROGRAM put out, _br to its maximum resident set size in bytes, and _be to anything else on its stderr.
+run() {
+  _rp=$1 _rs=$2 _rc=$3; shift 3
+  _bo="$(set +e; /usr/bin/perl "$H/watch.pl" 20 "$_rs" "$H/bounded.err" "$_rc" "$_rp" "$@" | wc -c | tr -d ' ')"
+  _br=$(awk '/maximum resident set size/ { print $1 }' "$H/bounded.err")
+  _be="$(grep -v 'maximum resident\|^ *[0-9]' "$H/bounded.err" || true)"
+}
+under() {
+  [ -n "$_br" ] && [ "$_br" -lt "$1" ] || h_assert_eq "under $1 bytes" "${_br:-unknown} bytes" "$2: memory"
+}
+
+# bounded TOOL BYTES_OUT LABEL CMD ARGS...: CMD's output piped into the shim ends within 20 s, the shim puts
+#   out BYTES_OUT bytes and exits 0, and its resident memory stays under 64 MB.
+bounded() {
+  _bt=$1 _bw=$2 _bl=$3 _bc=$4; shift 4
+  run "$SB/$_bt" 0 "$_bc" "$@"
+  h_assert_eq "$_bw" "$_bo" "$_bt shim: $_bl: output size"
+  h_assert_eq "" "$_be" "$_bt shim: $_bl: no error, timeout or watchdog kill"
+  under 67108864 "$_bt shim: $_bl"
+}
+# bounded_while TOOL LABEL CMD ARGS...: CMD is endless and holds no newline, so the shim's input is ended after
+#   5 s; its resident memory stays under 64 MB.
+bounded_while() {
+  _bt=$1 _bl=$2 _bc=$3; shift 3
+  run "$SB/$_bt" 5 "$_bc" "$@"
+  h_assert_eq "" "$_be" "$_bt shim: $_bl: no error, timeout or watchdog kill"
+  under 67108864 "$_bt shim: $_bl"
+}
+# holds_input TOOL INPUT_BYTES LABEL CMD ARGS...: as bounded, for a shim that must hold all its input (sort,
+#   tac): it puts out INPUT_BYTES bytes, and its resident memory stays under INPUT_BYTES plus 64 MB.
+holds_input() {
+  _bt=$1 _bw=$2 _bl=$3 _bc=$4; shift 4
+  run "$SB/$_bt" 0 "$_bc" "$@"
+  h_assert_eq "$_bw" "$_bo" "$_bt shim: $_bl: output size"
+  h_assert_eq "" "$_be" "$_bt shim: $_bl: no error, timeout or watchdog kill"
+  under $((_bw + 67108864)) "$_bt shim: $_bl"
+}
+# pipe_closes TOOL LABEL CMD ARGS...: CMD's endless output through the shim into `head -n 1`: once head has
+#   its line and exits, the shim dies of SIGPIPE within 5 s rather than spinning or buffering.
+pipe_closes() {
+  _bt=$1 _bl=$2 _bc=$3; shift 3
+  _bo="$(set +e; /usr/bin/perl "$H/watch.pl" 5 0 "$H/bounded.err" "$_bc" "$SB/$_bt" "$@" | /usr/bin/head -n 1 | wc -l | tr -d ' ')"
+  h_assert_eq 1 "$_bo" "$_bt shim: $_bl: puts out a line"
+  h_assert_eq "" "$(grep '^watch:' "$H/bounded.err" || true)" "$_bt shim: $_bl: no timeout or watchdog kill"
+}
+
+MB200="dd if=/dev/zero bs=1048576 count=200 2>/dev/null"
+LINES10M="yes | /usr/bin/head -n 10000000"
+
+bounded head 0 "-c 0 of endless input reads none of it" "cat /dev/zero" -c 0
+bounded head 0 "-n 0 of endless input reads none of it" "yes" -n 0
+bounded head 0 "-0 of endless input reads none of it" "yes" -0
+bounded head 3 "--bytes=3 of endless input stops after 3 bytes" "cat /dev/zero" --bytes=3
+bounded head 4 "--lines=2 of endless input stops after 2 lines" "yes" --lines=2
+bounded head 4 "-q -n 2 of endless input stops after 2 lines" "yes" -q -n 2
+bounded head 209715199 "-c -1 of 200 MB holds only the last byte" "$MB200" -c -1
+bounded head 19999998 "-n -1 of 10,000,000 lines holds only the last line" "$LINES10M" -n -1
+
+h_assert_eq "" "$(grep '^watch:' "$H/bounded.err" || true)" "/usr/bin/base64 -b 76 of 200 MB, for the expected sizes: no timeout or watchdog kill"
+
+h_done

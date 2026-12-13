@@ -25,8 +25,6 @@ EXPECTED='sed|lines|-i -e s/alpha/ALPHA/ lines	decided: after -i, a suffix not s
 sed|lines|-i bak s/alpha/ALPHA/ lines	decided: after -i, a suffix not starting with . or ~ is GNU'"'"'s next argument
 base64|b64|-d	decided: -d decodes, as GNU'"'"'s, where 10.9'"'"'s means debug
 base64|lines|-d -i lines	decided: -d decodes, as GNU'"'"'s, where 10.9'"'"'s means debug
-base64|b64|--decode --output=out	undecided: the shim'"'"'s --decode does not take 10.9'"'"'s --output=FILE
-base64|empty|--decode --input=b64	undecided: the shim'"'"'s --decode does not take 10.9'"'"'s --input=FILE
 cat|cat-mix|-e	undecided: in a UTF-8 locale 10.9 passes bytes over 0177 through; the shim shows them as M-, as GNU and C do
 cat|cat-mix|-t	undecided: in a UTF-8 locale 10.9 passes bytes over 0177 through; the shim shows them as M-, as GNU and C do
 cat|cat-mix|-v	undecided: in a UTF-8 locale 10.9 passes bytes over 0177 through; the shim shows them as M-, as GNU and C do

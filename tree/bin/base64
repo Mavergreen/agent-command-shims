@@ -22,7 +22,9 @@ while (@args) {
     elsif ($a =~ /^(?:-[wb]|--wrap|--break)$/)    { $wrap = shift @args }
     elsif ($a =~ /^(?:-[wb]|--(?:wrap|break)=)(.*)$/) { $wrap = $1 }
     elsif ($a =~ /^(?:-i|--input)$/)              { push @files, shift @args }
+    elsif ($a =~ /^--input=(.*)$/s)               { push @files, $1 }
     elsif ($a =~ /^(?:-o|--output)$/)             { $output = shift @args }
+    elsif ($a =~ /^--output=(.*)$/s)              { $output = $1 }
     elsif ($a eq '--')                            { push @files, @args; last }
     elsif ($a eq '-' || $a !~ /^-/)               { push @files, $a }
     else                                          { print STDERR "base64: invalid option '$a'\n"; exit 1 }

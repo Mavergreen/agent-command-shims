@@ -40,7 +40,8 @@ The shims' own code stays under 64 MB on endless or huge input, except these. A 
 own tool behaves as that tool does.
 
 - `sort` and `tac` hold their whole input. `tac` takes about the input's size plus 6 MB. `sort -V` and `sort -h`
-  take about twice the input's size on lines of 100 bytes.
+  take the input's size plus about 50 to 64 bytes a line: about twice the input on lines of 100 bytes, and
+  six or seven times it on lines of 10 bytes, such as version strings.
 - `head -n -N` and `head -c -N` (all but the last N) hold the last N lines or bytes before printing them.
 - One endless line with no newline grows without limit in these calls:
   - `head` with no count (10.9's `head`). Give it a count, such as `head -n 10`, and the shim streams it;

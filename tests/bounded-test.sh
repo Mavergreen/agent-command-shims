@@ -140,6 +140,10 @@ bounded base64 209715200 "-d of 200 MB decodes it in chunks" "cat \"\$H/zero.b64
 bounded uniq 10 "--count of 3,000,000 equal lines holds one of them" "yes | /usr/bin/head -n 3000000" --count
 bounded uniq 6000000 "-D of 3,000,000 equal lines holds one of them" "yes | /usr/bin/head -n 3000000" -D
 
+# 100 MB as 1048576 lines of 100 bytes
+LINES100MB="yes $(printf '%099d' 0) | /usr/bin/head -n 1048576"
+holds_input tac 104857600 "100 MB of lines holds about only the input" "$LINES100MB"
+
 pipe_closes cat "-nE of endless lines" "yes" -nE
 pipe_closes base64 "-w 76 of endless input" "cat /dev/zero" -w 76
 pipe_closes uniq "-D of endless equal lines" "yes" -D

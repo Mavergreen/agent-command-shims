@@ -14,8 +14,21 @@ for my $f (@ARGV ? @ARGV : '-') {
     if ($f eq '-') { $in = \*STDIN }
     elsif (!open($in, '<', $f)) { print STDERR "tac: $f: No such file or directory\n"; $rc = 1; next }
     binmode $in;
-    my $data = do { local $/; <$in> };
-    next unless defined $data && length $data;
-    print reverse $data =~ /([^\n]*\n|[^\n]+\z)/g;
+    # Holds the input, in reads of 1 MB cut after their last newline so each holds whole lines, rather than
+    # as one string, which would be copied as it grew, or a string a line. Prints each from the last back.
+    my ($buf, $carry, @chunks) = ('', '');
+    while (read($in, $buf, 1048576)) {
+        my $cut = rindex($buf, "\n") + 1;
+        if ($cut) { push @chunks, $carry . substr($buf, 0, $cut); $carry = substr($buf, $cut) } else { $carry .= $buf }
+    }
+    push @chunks, $carry if length $carry;
+    while (defined(my $data = pop @chunks)) {
+        my $stop = length $data;
+        while ($stop > 0) {
+            my $start = $stop >= 2 ? rindex($data, "\n", $stop - 2) + 1 : 0;
+            print substr($data, $start, $stop - $start);
+            $stop = $start;
+        }
+    }
 }
 exit $rc;

@@ -289,5 +289,8 @@ arrives() {
 arrives head "--lines=2" --lines=2
 arrives head "-q -n 2" -q -n 2
 arrives head "--bytes=100" --bytes=100
+arrives cat "-E" -E
+arrives cat "-A" -A
+arrives cat "--number" --number
 
 h_done

@@ -65,7 +65,7 @@ for my $f (@files ? @files : '-') {
     binmode $in;
     # reads chunks, not lines, so that one endless line streams; $bol says a piece starts a line
     my ($buf, $bol) = ('', 1);
-    while (read($in, $buf, 65536)) {
+    while (sysread($in, $buf, 65536)) {
         for my $line ($buf =~ /([^\n]*\n|[^\n]+)/g) {
             my $nl = $line =~ s/\n\z//;
             if ($bol) {

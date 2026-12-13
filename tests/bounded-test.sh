@@ -9,8 +9,9 @@
 #            its own process group, PROGRAM's stdout this one's and its stderr ERRFILE. Every 0.2 s it reads both
 #            groups' resident memory and kills both once any process holds more than 262144 KB; it kills both after
 #            SECONDS, and with a STOP over 0, kills CMD's group after STOP seconds so PROGRAM sees the end of its input.
-#            Each kill leaves a line in ERRFILE that says so. Each child also runs under alarm, and a sentinel kills
-#            both groups if this script dies, however it dies. Exits with PROGRAM's status.
+#            Each kill, and PROGRAM's exit when not 0, leaves a line in ERRFILE that says so. Each child also runs
+#            under alarm, and a sentinel kills both groups if this script dies, however it dies.
+#            Exits with PROGRAM's status.
 #          run PROGRAM STOP CMD ARGS...: CMD's output into PROGRAM under watch.pl's 20 s limit; sets _bo to the bytes
 #            PROGRAM put out, _br to its maximum resident set size in bytes, and _be to anything else on its stderr.
 #          bounded TOOL BYTES_OUT LABEL CMD ARGS...: CMD's output piped into the shim ends within 20 s, the shim puts
@@ -20,7 +21,8 @@
 #          holds_input TOOL INPUT_BYTES LABEL CMD ARGS...: as bounded, for a shim that must hold all its input (sort,
 #            tac): it puts out INPUT_BYTES bytes, and its resident memory stays under INPUT_BYTES plus 64 MB.
 #          pipe_closes TOOL LABEL CMD ARGS...: CMD's endless output through the shim into `head -n 1`: once head has
-#            its line and exits, the shim dies of SIGPIPE within 5 s rather than spinning or buffering.
+#            its line and exits, the shim dies of SIGPIPE within 5 s rather than spinning or buffering. /usr/bin/time
+#            exits 1 when its program dies of a signal, so watch.pl's "exit 1" is expected.
 set -eu
 . "$(dirname "$0")/lib/harness.sh"
 h_setup
@@ -92,7 +94,9 @@ waitpid($prod, 0);
 syswrite($sw, 'x');
 close $sw;
 waitpid($sentinel, 0);
-exit($status & 127 ? 128 + ($status & 127) : $status >> 8);
+my $rc = $status & 127 ? 128 + ($status & 127) : $status >> 8;
+note("exit $rc") if $rc;
+exit $rc;
 EOF
 
 run() {
@@ -129,7 +133,7 @@ pipe_closes() {
   _bt=$1 _bl=$2 _bc=$3; shift 3
   _bo="$(set +e; /usr/bin/perl "$H/watch.pl" 5 0 "$H/bounded.err" "$_bc" "$SB/$_bt" "$@" | /usr/bin/head -n 1 | wc -l | tr -d ' ')"
   h_assert_eq 1 "$_bo" "$_bt shim: $_bl: puts out a line"
-  h_assert_eq "" "$(grep '^watch:' "$H/bounded.err" || true)" "$_bt shim: $_bl: no timeout or watchdog kill"
+  h_assert_eq "" "$(grep '^watch:' "$H/bounded.err" | grep -v '^watch: exit 1$' || true)" "$_bt shim: $_bl: no timeout or watchdog kill"
 }
 
 MB200="dd if=/dev/zero bs=1048576 count=200 2>/dev/null"

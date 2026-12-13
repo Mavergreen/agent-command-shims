@@ -35,24 +35,31 @@ exec { '/usr/bin/head' } 'head', @ARGV or die "head: /usr/bin/head: $!\n" unless
 $headers = @files > 1 unless defined $headers;
 @files = ('-') unless @files;
 binmode STDOUT;
-$| = 1;
 my ($rc, $first) = (0, 1);
 for my $f (@files) {
     my $in;
     if ($f eq '-') { $in = \*STDIN }
-    elsif (!open($in, '<', $f)) { print STDERR "head: $f: No such file or directory\n"; $rc = 1; next }
+    elsif (!open($in, '<', $f)) { $| = 1; $| = 0; print STDERR "head: $f: No such file or directory\n"; $rc = 1; next }
     binmode $in;
     if ($headers) { print $first ? '' : "\n", '==> ', $f eq '-' ? 'standard input' : $f, " <==\n" }
     $first = 0;
-    my $data = do { local $/; <$in> };
-    $data = '' unless defined $data;
-    if ($bytes) {
-        my $n = $count >= 0 ? $count : length($data) + $count;
-        print substr $data, 0, $n > 0 ? $n : 0;
+    # Streams: holds at most the last -N lines or bytes, and reads nothing for a count of 0.
+    if ($count == 0) {
+    } elsif ($bytes && $count > 0) {
+        my ($left, $buf) = ($count);
+        while ($left > 0 && (my $got = read($in, $buf, $left < 65536 ? $left : 65536))) { print $buf; $left -= $got }
+    } elsif ($bytes) {
+        my ($keep, $held, $buf) = (-$count, '');
+        while (read($in, $buf, 65536)) {
+            $held .= $buf;
+            if (length $held > $keep) { print substr($held, 0, length($held) - $keep); $held = substr($held, -$keep) }
+        }
+    } elsif ($count > 0) {
+        my $left = $count;
+        while ($left > 0 && defined(my $line = <$in>)) { print $line; $left-- }
     } else {
-        my @lines = $data =~ /([^\n]*\n|[^\n]+\z)/g;
-        my $n = $count >= 0 ? $count : @lines + $count;
-        print @lines[0 .. ($n > @lines ? @lines : $n) - 1] if $n > 0;
+        my ($keep, @held) = (-$count);
+        while (defined(my $line = <$in>)) { push @held, $line; print shift @held if @held > $keep }
     }
 }
 exit $rc;

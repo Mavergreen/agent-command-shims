@@ -142,6 +142,26 @@ same head "x${NL}" "==> standard input <==${NL}x${NL}rc=0" "-v names stdin" -v -
 same head "$L4" "1${NL}2${NL}rc=0" "-2 passes through" -2
 same head "$L4" "1${NL}2${NL}3${NL}rc=0" "-n 3 passes through" -n 3
 shim head "" "head: nonexistent: No such file or directory${NL}rc=1" "-n -1 with a missing file fails" -n -1 nonexistent
+# bounded TOOL BYTES_OUT LABEL CMD...: CMD's output piped into the shim ends within 20s, the shim puts out
+#   BYTES_OUT bytes and exits 0, and its resident memory stays under 64 MB. Each case is a stream that is
+#   endless or too big to hold: on 2026-12-13 `head -c 0 /dev/zero` read /dev/zero into memory until it
+#   held 35 GB and the kernel suspended every Claude session.
+bounded() {
+  _bt=$1 _bw=$2 _bl=$3 _bc=$4; shift 4
+  _bo="$(set +e; sh -c "$_bc" 2>/dev/null | /usr/bin/time -l /usr/bin/perl -e 'alarm 20; exec @ARGV' "$SB/$_bt" "$@" 2>"$H/bounded.err" | wc -c | tr -d ' ')"
+  _br=$(awk '/maximum resident set size/ { print $1 }' "$H/bounded.err")
+  h_assert_eq "$_bw" "$_bo" "$_bt shim: $_bl: output size"
+  h_assert_eq "" "$(grep -v 'maximum resident\|^ *[0-9]' "$H/bounded.err")" "$_bt shim: $_bl: no error or timeout"
+  [ -n "$_br" ] && [ "$_br" -lt 67108864 ] || h_assert_eq "under 64 MB" "${_br:-unknown} bytes" "$_bt shim: $_bl: memory"
+}
+bounded head 0 "-c 0 of endless input reads none of it" "cat /dev/zero" -c 0
+bounded head 0 "-n 0 of endless input reads none of it" "yes" -n 0
+bounded head 0 "-0 of endless input reads none of it" "yes" -0
+bounded head 3 "--bytes=3 of endless input stops after 3 bytes" "cat /dev/zero" --bytes=3
+bounded head 4 "--lines=2 of endless input stops after 2 lines" "yes" --lines=2
+bounded head 4 "-q -n 2 of endless input stops after 2 lines" "yes" -q -n 2
+bounded head 209715199 "-c -1 of 200 MB holds only the last byte" "dd if=/dev/zero bs=1048576 count=200" -c -1
+bounded head 19999998 "-n -1 of 10,000,000 lines holds only the last line" "yes | /usr/bin/head -n 10000000" -n -1
 
 platform cat "Mac OS X 10.9's cat has no -A, -E or -T, and no long options"
 CI="$(printf 'a\tb\001\177\n\n\n\200\233\377c\nlast')"

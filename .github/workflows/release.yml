@@ -236,6 +236,7 @@ jobs:
     uses: Mavergreen/shipyard/.github/workflows/scan-for-key.yml@v1
     with:
       artifact: shims
+      shipyard-ref: v${{ needs.version-check.outputs.shipyard }}
     secrets:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
 
@@ -250,6 +251,7 @@ jobs:
       product: shims
       release-mode: ${{ needs.version-check.outputs.mode }}
       artifact: shims
+      shipyard-ref: v${{ needs.version-check.outputs.shipyard }}
 
   retry:
     needs: [version-check, publish]

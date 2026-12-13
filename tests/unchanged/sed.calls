@@ -1,0 +1,54 @@
+lines|p
+lines|-n p
+lines|-n 2p
+lines|-n "2,4p"
+lines|-n "\$p"
+lines|1d
+lines|"\$d"
+lines|3q
+lines|-n /ta/p
+lines|-n "/beta/,/delta/p"
+lines|s/a/A/
+lines|s/a/A/g
+lines|"s/a/A/2"
+lines|-n "s/e/E/gp"
+lines|y/abc/ABC/
+lines|=
+lines|-n l
+lines|-e 1d -e 2d
+lines|-e "s/a/A/" -e "s/e/E/"
+lines|-E "s/(a+)l/[\1]/"
+lines|"s/\(al\)/[\1]/"
+lines|-a "2w out"
+lines|-l 2q
+lines|-f script.sed
+lines|-e "1i\\" -e inserted
+lines|-e "2a\\" -e appended
+lines|-e "3c\\" -e changed
+lines|"/beta/{n;d;}"
+lines|-n "\$="
+lines|"1!G;h;\$!d"
+empty|-n 1p lines dups
+empty|1d "file with spaces"
+zsh:empty|1d $SP
+empty|1d -- -dash
+empty|-i "" s/alpha/ALPHA/ lines
+empty|-i .bak s/alpha/ALPHA/ lines
+empty|-i.bak s/alpha/ALPHA/ lines
+empty|-i "~" s/alpha/ALPHA/ lines
+empty|-i "" -e s/apple/APPLE/ "file with spaces" -- -dash
+binary|-n l
+binary|s/a/A/
+cat-mix|-n l
+empty|-n p nosuchfile
+empty|"s/a/"
+lines|-x p
+lines|
+commas|"s/,+1/ plus one/"
+# a regexp holding ,+1 is 10.9 text, not a GNU address
+commas|-n s/,+1/=/p commas
+# a file named -dash after the script: 10.9 reads it as a file
+lines|-n p lines -dash
+# after -i, 10.9 takes the next argument as the backup suffix; the shim, as GNU's script (decided)
+lines|-i -e s/alpha/ALPHA/ lines
+lines|-i bak s/alpha/ALPHA/ lines

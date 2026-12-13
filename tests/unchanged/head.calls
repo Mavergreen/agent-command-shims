@@ -1,0 +1,23 @@
+lines|
+lines|-n 3
+lines|-n3
+lines|-3
+lines|-c 5
+lines|-c5
+lines|-n 05
+lines|-n +2
+empty|lines
+empty|-n 2 lines dups
+empty|-c 4 lines dups
+empty|-n 1 -- -dash
+empty|-n 1 "file with spaces"
+zsh:empty|-n 1 $SP
+binary|-c 10
+binary|-n 2
+empty|-n 3 binary
+lines|-n 100
+empty|nosuchfile
+empty|-n 1 lines nosuchfile dups
+empty|-n x lines
+lines|-x
+empty|-n 2 link

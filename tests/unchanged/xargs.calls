@@ -1,0 +1,27 @@
+words|
+words|echo
+words|-n 1 echo
+words|-n1 echo
+words|-n 2 -x echo
+words|-L 1 echo
+words|-I {} echo "[{}]"
+words|-I X -R 1 echo X X
+words|-J % echo before % after
+words|-E three echo
+words|-s 20 echo
+words|-t echo
+words|-tn 2 echo
+words|-P 1 -n 1 echo
+nul-names|-0 ls -l
+nul-names|-0 -n 1 head -n 1
+nul-names|-0n1 echo
+names|cat
+names|-I % cat %
+empty|echo nothing
+words|printf "<%s>\n"
+words|-n 1 false
+words|-n 1 sh -c "exit 255"
+words|nosuchcommand
+words|-x
+zsh:words|echo $SP
+words|echo -- -dash

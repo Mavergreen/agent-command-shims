@@ -1,0 +1,39 @@
+# encode: stdin, -i FILE, -o FILE, long options, -b and --break
+lines|
+binary|
+empty|
+binary|-i binary
+empty|-i lines
+empty|-i "file with spaces"
+empty|-i -dash
+empty|--input=lines
+empty|--input lines
+lines|-o out
+lines|--output=out
+lines|-b 4
+lines|-b4
+lines|--break=10
+binary|-b 8 -o out
+empty|-i lines -o "out file"
+zsh:empty|-i $SP
+# decode: -D and --decode, stdin and files, binary output
+b64|-D
+b64|--decode
+b64bin|-D
+b64bin|--decode
+empty|-D -i b64
+empty|-D -i b64bin -o out
+b64|--decode --output=out
+empty|--decode --input b64
+empty|-D --input=b64
+b64|-D --output=out
+empty|--decode --input=b64
+b64|-D -o -
+# help, version and errors
+empty|-h
+empty|-v
+empty|-i nosuchfile
+empty|-x
+# 10.9's -d means debug: the shim reads it as GNU's decode
+b64|-d
+lines|-d -i lines

@@ -1,0 +1,37 @@
+unsorted|
+unsorted|-r
+nums|-n
+nums|-g
+nums|-rn
+dups|-f
+dups|-u
+dups|-fu
+dups|-b
+dups|-d
+binary|-i
+months|-M
+csv|-t , -k 2
+csv|-t, -k2,2n
+csv|-t , -k 1,1 -k 2nr
+csv|--field-separator=, --key=2,2 --numeric-sort
+csv|-s -t , -k 1,1
+unsorted|--reverse
+unsorted|-c
+nums|-c
+nums|-cn
+empty|-m unsorted nums
+unsorted|-o out
+unsorted|-oout
+unsorted|-S 1M
+unsorted|-T sub
+binary|
+nul-sorted|-z
+empty|lines dups
+empty|-- -dash
+empty|"file with spaces" dups
+zsh:empty|$SP
+hcols|-t h -k 2
+hcols|-th -k2
+hcols|-k 2
+empty|nosuchfile
+unsorted|-x

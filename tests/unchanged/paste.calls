@@ -1,0 +1,24 @@
+empty|lines dups
+empty|-d , lines dups
+empty|-d, lines dups
+empty|-d ",;" lines dups nums
+empty|-d "\t" lines dups
+empty|-d "\n" lines dups
+empty|-d "\0" lines dups
+empty|-s lines
+empty|-s -d , lines dups
+empty|-sd, lines
+empty|-s -d ",\n" words
+lines|-
+lines|- -
+lines|-s -
+lines|-d : - lines
+empty|-- -dash lines
+empty|"file with spaces" lines
+zsh:empty|$SP lines
+binary|-
+empty|binary lines
+empty|lines nosuchfile
+empty|-x lines
+empty|-d "" lines
+empty|empty lines

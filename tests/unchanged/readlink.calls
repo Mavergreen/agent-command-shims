@@ -1,0 +1,15 @@
+empty|link
+empty|-n link
+empty|link deep
+empty|"link with spaces"
+zsh:empty|link $SP
+empty|-- -dashlink
+empty|./-dashlink
+empty|dangling
+empty|lines
+empty|nosuchfile
+empty|sub
+empty|link lines deep
+empty|-n deep
+empty|
+empty|-x link

@@ -1,0 +1,22 @@
+# each call pins the time with -r SECONDS or -j, or prints only literal text
+empty|-r 0
+empty|-u -r 0
+empty|-r 1234567890 +%Y-%m-%d
+empty|-u -r 1234567890 "+%s %A %B %j %U %w %Z"
+empty|-u -r 1234567890 +%c
+empty|-r 1700000000 "+%a %b %e %T %Z %Y"
+empty|-ur 86400 +%F
+empty|-u -v+1d -r 0 +%F
+empty|-u -v-1m -v+3H -r 0
+empty|-u -v1d -v12m -r 0 +%F
+empty|-j -f "%Y-%m-%d %H:%M:%S" "2024-01-02 03:04:05" +%s
+empty|-j -u -f %s 86400 "+%F %T"
+empty|-j -u 010203042024.05
+empty|-j -u -f %Y-%m-%d 2024-02-29 +%A
+empty|-j -n -u -f %s 0
+empty|-j -f %Y-%m-%d notadate
+empty|"+hello world"
+empty|+%%
+empty|-x
+# a negative -r is a time before 1970 on 10.9
+empty|-u -r -86400

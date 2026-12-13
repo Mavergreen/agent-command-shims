@@ -1,0 +1,30 @@
+lines|
+lines|-
+empty|lines
+empty|lines dups
+empty|lines - dups
+binary|
+empty|binary
+empty|-- -dash
+empty|./-dash
+empty|"file with spaces"
+zsh:empty|$SP
+empty|link
+empty|-b cat-mix
+empty|-n cat-mix
+empty|-s cat-mix
+empty|-u lines
+empty|-n -b cat-mix
+empty|-ns cat-mix
+cat-mix|-e
+cat-mix|-t
+cat-mix|-v
+binary|-v
+lines|-et
+empty|-n binary
+empty|nosuchfile
+empty|lines nosuchfile dups
+empty|sub
+empty|-x lines
+# a second file whose name starts with -: 10.9 reads it as a file
+empty|lines -dash

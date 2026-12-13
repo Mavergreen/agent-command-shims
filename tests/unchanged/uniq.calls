@@ -1,0 +1,26 @@
+dups|
+dups|-c
+dups|-d
+dups|-u
+dups|-i
+dups|-ci
+dups|-c -d
+dups|-d -i
+dups|-f 1
+dups|-f1
+dups|-s 2
+dups|-s2
+dups|-1
+dups|-f 1 -s 1
+empty|dups
+empty|dups out
+empty|-c dups out
+empty|-- -dash
+empty|-c "file with spaces"
+zsh:empty|$SP
+dups|- out
+binary|
+binary|-c
+empty|nosuchfile
+dups|-x
+dups|-c -u

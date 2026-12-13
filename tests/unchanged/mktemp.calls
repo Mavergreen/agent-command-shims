@@ -1,0 +1,18 @@
+empty|t.XXXXXX
+empty|-d t.XXXXXX
+empty|-q t.XXXXXX
+empty|-u t.XXXXXX
+empty|a.XXXXXX b.XXXXXX
+empty|"name with spaces.XXXXXX"
+zsh:empty|"$SP.XXXXXX"
+empty|-- -dash.XXXXXX
+empty|sub/t.XXXXXX
+empty|-t foo
+empty|-d -t foo
+empty|-dt foo
+empty|-tfoo
+empty|-q -t foo
+empty|-t foo t.XXXXXX
+empty|-q nosuchdir/t.XXXXXX
+empty|nosuchdir/t.XXXXXX
+empty|-x

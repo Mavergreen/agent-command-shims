@@ -28,8 +28,8 @@ Two calls then behave differently from 10.9's own tools. They are the only calls
 accepts.
 
 - `sed -i SUFFIX`: when the argument after `-i` is not empty and does not start with `.` or `~`, it is GNU's
-  next argument, and no backup is made. `sed -i -e s/a/A/ file` edits `file` with the script `s/a/A/`. On
-  10.9's `sed`, `-e` is the backup suffix, so the script is `s/a/A/`'s file operand and `file-e` is left behind.
+  next argument, and no backup is made. `sed -i -e s/a/A/ file` edits `file` and leaves nothing
+  else. On 10.9's `sed`, `-e` is the backup suffix, so the same call also leaves `file-e` behind.
   A suffix such as `.bak` or `~` is still 10.9's.
 - `base64 -d`: it decodes, as GNU's does. On 10.9's `base64`, `-d` means debug, and `base64 -d file`
   re-encodes. Decode with `-D` on 10.9's own tool.

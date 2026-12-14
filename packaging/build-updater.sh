@@ -9,7 +9,7 @@ set -eu
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 . "$REPO/build/msc.sh"
 exec sh "$SHIPYARD_SCRIPTS/build_updater.sh" --product agent-command-shims --display-name "Mavericks Agent Command Shims" \
-  --confirm-title "Agent Command Shims for Mavericks updated" \
+  --confirm-title "Agent Command Shims updated" \
   --confirm-body "The shims were updated. Agents started from now on run the new version." \
   --pubkey "$REPO/updater/ed25519_key.pub" --version "$1" --clang22-pin "$REPO/components/clang22" \
   --arch x86_64 --generic-icon --out-dir "$2"

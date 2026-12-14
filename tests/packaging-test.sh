@@ -4,7 +4,7 @@
 #   usage: packaging-test.sh
 #          Builds the standalone archive and the pkg derived from it, at a stand-in version, and checks
 #          both: the archive passes check-standalone-archive.sh and holds tree/ as committed; the pkg
-#          installs every command under usr/local/mavergreen/agent-command-shims/bin/ with lib/canonical.pl beside it,
+#          installs every command under usr/local/mavergreen/agent-command-shims/bin/ with lib/canonical.pl and share/agent-command-shims/env.sh beside it,
 #          its manifest keeps bin/ out of the link farm, and installed into a scratch root, linking it
 #          leaves /usr/local/mavergreen/bin empty while the commands run from the tree.
 #          AGENT_COMMAND_SHIMS_UPDATER_APP names an agent-command-shims-updater.app built by shipyard's build_updater.sh; without it
@@ -56,11 +56,12 @@ h_assert_eq "$H/dist/$SAN" "$sa" "build-standalone.sh prints the archive's path,
 rc=0; out="$(limit sh "$SHIPYARD_SCRIPTS/check-standalone-archive.sh" --repo "$H_REPO" "$H/dist/$SAN" 2>&1)" || rc=$?
 h_assert_eq 0 "$rc" "check-standalone-archive.sh accepts the archive: $out"
 tar -tzf "$H/dist/$SAN" 2>/dev/null | sed 's|/$||' | LC_ALL=C sort > "$H/sa.list" || :
-{ printf '%s\n' "agent-command-shims-$V" "agent-command-shims-$V/bin" "agent-command-shims-$V/lib"
+{ printf '%s\n' "agent-command-shims-$V" "agent-command-shims-$V/bin" "agent-command-shims-$V/lib" \
+    "agent-command-shims-$V/share" "agent-command-shims-$V/share/agent-command-shims"
   git -C "$H_REPO" ls-files tree | sed "s|^tree/|agent-command-shims-$V/|"
 } | LC_ALL=C sort > "$H/sa.want"
 rc=0; d="$(diff "$H/sa.want" "$H/sa.list" 2>&1)" || rc=$?
-h_assert_eq 0 "$rc" "the archive is agent-command-shims-$V/ holding tree/ as committed, bin/ and lib/: $d"
+h_assert_eq 0 "$rc" "the archive is agent-command-shims-$V/ holding tree/ as committed, bin/, lib/ and share/: $d"
 
 rc=0; pkg="$(AGENT_COMMAND_SHIMS_UPDATER_APP="$APP" limit sh "$H_REPO/packaging/build-pkg.sh" "$V" "$H/dist" "$H/dist/$SAN" 2>"$H/bp.err")" || rc=$?
 h_assert_eq 0 "$rc" "build-pkg.sh derives the pkg from the archive: $(cat "$H/bp.err")"
@@ -83,6 +84,7 @@ sed -n 's|^\./usr/local/mavergreen/agent-command-shims/bin/\([^/	]*\)	1007[0-7][
 rc=0; d="$(diff "$H/commands" "$H/pkg.commands" 2>&1)" || rc=$?
 h_assert_eq 0 "$rc" "the pkg installs every shim, executable, under usr/local/mavergreen/agent-command-shims/bin/: $d"
 h_assert_eq 1 "$(grep -c '^\./usr/local/mavergreen/agent-command-shims/lib/canonical\.pl	' "$H/list" || :)" "the pkg installs lib/canonical.pl beside bin/"
+h_assert_eq 1 "$(grep -c '^\./usr/local/mavergreen/agent-command-shims/share/agent-command-shims/env\.sh	' "$H/list" || :)" "the pkg installs share/agent-command-shims/env.sh beside bin/"
 h_assert_eq "dev.mavergreen.agent-command-shims
 agent-command-shims
 $V

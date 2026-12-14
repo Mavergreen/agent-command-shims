@@ -3,8 +3,9 @@
 #   usage: build-standalone.sh VERSION OUT-DIR
 #          The standalone archive, the release's primary form: OUT-DIR/agent-command-shims-VERSION-macos-x86_64.tar.gz,
 #          whose path it prints. VERSION is the release's YYYYMMDD.N. It holds tree/ as committed at
-#          HEAD: the shims in bin/ and the helper they load from lib/. Unpacked anywhere, the commands run
-#          from bin/ with nothing else from Mavergreen. build-pkg.sh derives the pkg from it.
+#          HEAD: the shims in bin/, the helper they load from lib/, and share/agent-command-shims/env.sh, which
+#          agents source to put bin/ first on PATH. Unpacked anywhere, the commands run from bin/ with nothing
+#          else from Mavergreen. build-pkg.sh derives the pkg from it.
 set -eu
 U="usage: build-standalone.sh VERSION OUT-DIR"
 [ $# -eq 2 ] || { echo "$U" >&2; exit 2; }

@@ -22,6 +22,10 @@ This product is **its own upstream**: nothing external releases it.
 
 - trust: none: sh and stock /usr/bin/perl scripts; no TLS, no network
 
+## Conformance deviations
+
+- standalone-text:share/agent-command-shims/env.sh: the shared env file's contract (claude-code's adoption design, Addendum) makes the pkg's bin, /usr/local/mavergreen/agent-command-shims/bin, its fallback when AGENT_COMMAND_SHIMS_BIN is unset or empty; every standalone caller sets the variable, so an archive never reads that path. Reconsider if the contract drops the fallback.
+
 ## Upstream release notes
 
 No upstream release notes: this repo is its own upstream.

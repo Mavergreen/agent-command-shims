@@ -1,0 +1,1 @@
+Coding tools can now source one shared file that puts these commands first on the search path, in sh, bash or zsh.

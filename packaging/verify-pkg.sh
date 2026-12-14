@@ -3,7 +3,7 @@
 #   usage: verify-pkg.sh [--stand-in-updater] PKG
 #          Fails, naming the first problem, unless PKG's dev.mavergreen.agent-command-shims component installs each of
 #          the 16 shims, executable, under usr/local/mavergreen/agent-command-shims/bin/ and nothing else there,
-#          lib/canonical.pl beside it, the updater app and its LaunchAgent, and a manifest whose
+#          lib/canonical.pl beside it, share/agent-command-shims/env.sh, the updater app and its LaunchAgent, and a manifest whose
 #          exports-exclude keeps bin/ out of the link farm. The updater must carry the registry's bundle
 #          id and feed, updater/ed25519_key.pub as its SUPublicEDKey, and a Mach-O executable;
 #          --stand-in-updater (the tests' stand-in, which no clang22 built) skips only the Mach-O check,
@@ -36,6 +36,7 @@ for c in $(sed -n "s|^$t/bin/\([^	]*\)	.*|\1|p" "$work/list"); do
 done
 [ -z "$extra" ] || fail "payload has more in ${t#./}/bin than the 16 shims: $extra"
 [ -n "$(mode "$t/lib/canonical.pl")" ] || fail "payload lacks ${t#./}/lib/canonical.pl"
+[ -n "$(mode "$t/share/agent-command-shims/env.sh")" ] || fail "payload lacks ${t#./}/share/agent-command-shims/env.sh"
 [ -n "$(mode "$t/mavergreen.plist")" ] || fail "payload lacks ${t#./}/mavergreen.plist"
 UA="Library/Application Support/Mavergreen/agent-command-shims-updater.app"
 [ -n "$(mode "./$UA/Contents/Info.plist")" ] || fail "payload lacks $UA/Contents/Info.plist"

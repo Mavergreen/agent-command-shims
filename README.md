@@ -32,6 +32,20 @@ unset _acs_d _acs_p
 
 It works the same in zsh, bash and sh.
 
+## For agent products
+
+A coding agent that wants these commands first in its shell sources one file, once or many times, from whatever shell it starts:
+
+```sh
+AGENT_COMMAND_SHIMS_BIN=/usr/local/mavergreen/agent-command-shims/bin  # or wherever the shims are
+export AGENT_COMMAND_SHIMS_BIN
+. /usr/local/mavergreen/agent-command-shims/share/agent-command-shims/env.sh
+```
+
+`env.sh` does the same as the recipe above: it takes `$AGENT_COMMAND_SHIMS_BIN`, or the installed `bin` when that is unset or empty, out of `PATH` wherever it is, then puts it first.
+It changes nothing but `PATH`, prints nothing, and works in sh, bash and zsh, whatever options the person's zsh has set.
+A product that bundles the standalone archive sources it through the archive's `current` directory, so an update never pulls it out from under a running shell.
+
 ## What's included
 
 - Wrappers to add GNU options for `base64`, `cat`, `date`, `env`, `head`, `mktemp`, `paste`, `readlink`, `sed`, `sort`, `uniq`, `xargs`

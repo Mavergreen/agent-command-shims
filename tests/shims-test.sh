@@ -5,6 +5,8 @@
 #          Its helpers:
 #          arrives TOOL LABEL ARGS...: a writer that sends a line, then another 3 s later: the shim passes the first
 #            on as it comes, not after 64 KB or the end of its input (so `ping host | head --lines=3` ends)
+#          under_tmp PATH: yes if PATH is absolute and its directory is the one 10.9's mktemp -t picks for $H/tmp/
+#          envcase WANT RC LABEL ARGS...: env ARGS, with A=a B=b and $ENVX added to the environment, prints WANT and exits RC
 set -eu
 . "$(dirname "$0")/lib/harness.sh"
 h_setup
@@ -296,5 +298,133 @@ arrives head "--bytes=100" --bytes=100
 arrives cat "-E" -E
 arrives cat "-A" -A
 arrives cat "--number" --number
+
+for f in base64 cat date env head mktemp paste readlink realpath sed setsid sort tac timeout uniq xargs; do h_assert_ok test -x "$SB/$f"; done
+
+platform mktemp "Mac OS X 10.9's mktemp fails without a template, where 10.11 and later default to -t tmp"
+mkdir -p "$H/tmp"
+_probe="$(TMPDIR="$H/tmp/" /usr/bin/mktemp -t probe)"
+REFDIR="$(cd "$(dirname "$_probe")" && pwd -P)"
+rm -f "$_probe"
+under_tmp() {
+  case "$1" in /*) ;; *) echo no; return ;; esac
+  _ud="$(cd "$(dirname "$1")" 2>/dev/null && pwd -P)" || _ud=
+  if [ "$_ud" = "$REFDIR" ]; then echo yes; else echo no; fi
+}
+M="$SB/mktemp"
+for args in "-d" "" "-q" "-dq" "-d -q" "-u"; do
+  rc=0
+  # shellcheck disable=SC2086
+  out="$(TMPDIR="$H/tmp/" "$M" $args 2>&1)" || rc=$?
+  h_assert_eq "0" "$rc" "mktemp shim: ${args:-(no args)} succeeds with no template"
+  h_assert_eq "yes" "$(under_tmp "$out")" "mktemp shim: ${args:-(no args)} gives a path in the directory the host mktemp -t picks: $out"
+  case "$(basename "$out")" in tmp.*) n=yes ;; *) n=no ;; esac
+  h_assert_eq "yes" "$n" "mktemp shim: ${args:-(no args)} names it tmp.*, as modern macOS does: $out"
+done
+out="$(TMPDIR="$H/tmp/" "$M" -d)"
+h_assert_ok test -d "$out"
+out="$(TMPDIR="$H/tmp/" "$M")"
+h_assert_ok test -f "$out"
+rc=0; out="$(/usr/bin/env -i PATH=/usr/bin:/bin "$M" -d 2>&1)" || rc=$?
+h_assert_eq "0" "$rc" "mktemp shim: -d with TMPDIR unset succeeds"
+case "$out" in /*/tmp.*) n=yes ;; *) n=no ;; esac
+h_assert_eq "yes" "$n" "mktemp shim: -d with TMPDIR unset names an absolute tmp.* path: $out"
+h_assert_ok test -d "$out"
+[ ! -d "$out" ] || rmdir "$out"
+out="$("$M" -d "$H/tmp/explicit.XXXXXX")"
+case "$out" in "$H/tmp/explicit."*) n=yes ;; *) n=no ;; esac
+h_assert_eq "yes" "$n" "mktemp shim: an explicit template is passed through: $out"
+out="$(TMPDIR="$H/tmp/" "$M" -t mine)"
+case "$(basename "$out")" in mine.*) n=yes ;; *) n=no ;; esac
+h_assert_eq "yes" "$n" "mktemp shim: -t prefix is passed through: $out"
+out="$(TMPDIR="$H/tmp/" "$M" -dt mine)"
+h_assert_ok test -d "$out"
+case "$(basename "$out")" in mine.*) n=yes ;; *) n=no ;; esac
+h_assert_eq "yes" "$n" "mktemp shim: -dt prefix is passed through: $out"
+h_assert_fails sh -c '"$@" 2>/dev/null' sh "$M" -d "$H/tmp/nonexistent-parent/x.XXXXXX"
+
+platform env "Mac OS X 10.9's env has no -u; this takes -i, -u NAME, -uNAME and --unset[=]NAME, then"
+GENV=/opt/pkg/bin/genv
+envrun() {
+  _rc=0
+  # shellcheck disable=SC2086
+  _out="$(A=a B=b /usr/bin/env ${ENVX-} "$@" 2>&1)" || _rc=$?
+}
+envcase() {
+  _want=$1 _wrc=$2 _label=$3; shift 3
+  envrun "$SB/env" "$@"
+  h_assert_eq "$_want" "$_out" "env shim: $_label"
+  h_assert_eq "$_wrc" "$_rc" "env shim: $_label exits $_wrc"
+  if [ -x "$GENV" ]; then
+    envrun "$GENV" "$@"
+    h_assert_eq "$_want" "$_out" "GNU env oracle: $_label"
+    h_assert_eq "$_wrc" "$_rc" "GNU env oracle: $_label exits $_wrc"
+  fi
+}
+envcase unset 0 "-u A" -u A sh -c 'echo ${A-unset}'
+envcase unset 0 "-uA" -uA sh -c 'echo ${A-unset}'
+envcase unset 0 "--unset=A" --unset=A sh -c 'echo ${A-unset}'
+envcase unset 0 "--unset A" --unset A sh -c 'echo ${A-unset}'
+envcase "unset unset" 0 "-u A -u B" -u A -u B sh -c 'echo ${A-unset} ${B-unset}'
+envcase "unset b" 0 "-u A leaves B" -u A sh -c 'echo ${A-unset} ${B-unset}'
+envcase "" 0 "-u NOPE" -u NOPE true
+envcase unset1 0 "-u A -i B=1" -u A -i B=1 sh -c 'echo ${A-unset}$B'
+envcase unset1 0 "-i -u A B=1" -i -u A B=1 sh -c 'echo ${A-unset}$B'
+envcase unset1 0 "-u A B=1" -u A B=1 sh -c 'echo ${A-unset}$B'
+envcase "" 0 "--" -- true
+envcase a 0 "-- then a utility" -- sh -c 'echo ${A-unset}'
+envcase "" 3 "the utility's status" -u A sh -c 'exit 3'
+envcase unset 0 "-i -u __cc_i still clears the environment" -i -u __cc_i sh -c 'echo ${A-unset}'
+envcase "unset unset" 0 "the shim's own state never reaches the command" -u A sh -c 'echo ${__cc_i-unset} ${__cc_u-unset}'
+ENVX="__cc_i=1 __cc_u=2"
+envcase "1 2" 0 "inherited __cc_i and __cc_u pass through" sh -c 'echo ${__cc_i-unset} ${__cc_u-unset}'
+envcase "1 2 unset" 0 "inherited __cc_i and __cc_u pass through -u A" -u A sh -c 'echo ${__cc_i-unset} ${__cc_u-unset} ${A-unset}'
+envcase "unset 2 a" 0 "-u __cc_i unsets only that" -u __cc_i sh -c 'echo ${__cc_i-unset} ${__cc_u-unset} ${A-unset}'
+ENVX="UID=5"
+envcase "" 1 "-u UID unsets UID quietly" -u UID printenv UID
+ENVX=""
+envcase "" 1 "-u UID with no UID in the environment is quiet" -u UID printenv UID
+ENVX="a.b=1 1z=2"
+envcase "" 1 "-u a.b unsets a name sh cannot" -u a.b printenv a.b
+envcase "2" 0 "-u a.b leaves 1z" -u a.b printenv 1z
+envcase "" 1 "-u 1z unsets a name sh cannot" -u 1z printenv 1z
+ENVX=""
+for impl in "$SB/env" "$GENV"; do
+  [ -x "$impl" ] || continue
+  h_assert_eq "x${NL}Q=z${NL}|1" "$(/usr/bin/env "M=x${NL}Q=z" a.b=1 "$impl" -u a.b printenv M; /usr/bin/env "M=x${NL}Q=z" a.b=1 "$impl" -u a.b printenv Q || echo "|$?")" "$impl -u a.b keeps a multi-line value whole"
+  for bad in "" "a=b"; do
+    envrun "$impl" -u "$bad" true
+    h_assert_eq "125" "$_rc" "$impl -u '$bad' fails as GNU env does"
+    h_assert_contains "$_out" "cannot unset" "$impl -u '$bad' says it cannot unset"
+  done
+done
+ENVX="OLDPWD=/x PWD=/y _=/z"
+for v in OLDPWD:/x PWD:/y _:/z; do
+  envcase "${v#*:}" 0 "${v%%:*} passes through as it came" printenv "${v%%:*}"
+  envcase "${v#*:}" 0 "${v%%:*} passes through -u A as it came" -u A printenv "${v%%:*}"
+done
+ENVX=""
+for impl in "$SB/env" "$GENV"; do
+  [ -x "$impl" ] || continue
+  envrun "$impl" -u A
+  h_assert_eq "0" "$_rc" "$impl -u A with no utility exits 0"
+  case "$NL$_out" in *"${NL}A="*) n=yes ;; *) n=no ;; esac
+  h_assert_eq "no" "$n" "$impl -u A with no utility prints the environment without A"
+  case "$NL$_out" in *"${NL}B=b$NL"*) n=yes ;; *) n=no ;; esac
+  h_assert_eq "yes" "$n" "$impl -u A with no utility prints B"
+  h_assert_contains "$NL$_out" "${NL}HOME=" "$impl -u A with no utility prints HOME"
+done
+many="$(awk 'BEGIN { for (i = 1; i <= 5000; i++) printf "a%d ", i }')"
+t0=$(/usr/bin/perl -MTime::HiRes=time -e 'printf "%.2f\n", time')
+rc=0
+# shellcheck disable=SC2086
+/usr/bin/perl -e 'alarm 60; exec @ARGV' "$SB/env" true $many || rc=$?
+t1=$(/usr/bin/perl -MTime::HiRes=time -e 'printf "%.2f\n", time')
+h_assert_eq "0" "$rc" "env shim: true with 5000 arguments succeeds"
+h_assert_eq "0" "$(/usr/bin/perl -e "print(($t1 - $t0) > 10 ? 1 : 0)")" "env shim: true with 5000 arguments takes under 10s, not the minute a quadratic scan took ($t0 to $t1)"
+# shellcheck disable=SC2086
+h_assert_eq "5000" "$(A=a "$SB/env" -u A sh -c 'echo $#' sh $many)" "env shim: -u passes 5000 arguments through"
+# shellcheck disable=SC2086
+h_assert_eq "unset 5000" "$(A=a "$SB/env" -i -u A sh -c 'echo ${A-unset} $#' sh $many)" "env shim: -i -u passes 5000 arguments through"
 
 h_done

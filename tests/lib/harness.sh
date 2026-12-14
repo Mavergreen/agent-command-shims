@@ -39,6 +39,14 @@ h_assert_eq() {
   fi
 }
 
+h_assert_ok() {
+  "$@" || { echo "FAIL: expected success: $*" >&2; H_FAILS=$((H_FAILS+1)); }
+}
+
+h_assert_fails() {
+  if "$@"; then echo "FAIL: expected failure: $*" >&2; H_FAILS=$((H_FAILS+1)); fi
+}
+
 h_assert_contains() {
   case "$1" in
     *"$2"*) ;;

@@ -8,8 +8,9 @@
 #          Its helpers:
 #          sourced SHELL MODE LABEL BIN_SET BIN TIMES PATH_IN PATH_WANT: in SHELL with MODE's options, sets PATH to
 #            PATH_IN and AGENT_COMMAND_SHIMS_BIN to BIN (unset unless BIN_SET is 1), sources the file TIMES times,
-#            and asserts that PATH is then PATH_WANT, that nothing was printed, that the shell exited 0, and that no
-#            variable or function is left that was not there before
+#            and asserts that PATH is then PATH_WANT, that nothing was printed, that the shell exited 0, that no
+#            variable name but PATH (and zsh's path, tied to it) appears in set's output that was not there before, and
+#            that typeset -f prints the same functions. A PATH_IN of (unset) unsets PATH instead.
 #          inner.sh, which each shell runs, takes its inputs from the environment, so no quoting differs between
 #            shells, and uses only builtins, since PATH may hold nothing useful
 set -eu
@@ -24,7 +25,7 @@ h_assert_eq "# platform: host-agnostic -- sourced, not run, by sh, bash 3.2 and 
 
 cat > "$H/inner.sh" <<'EOF'
 eval "$T_PRE"
-PATH=$T_PATH
+if [ "$T_PATH" = "(unset)" ]; then unset PATH; else PATH=$T_PATH; fi
 if [ "$T_BIN_SET" = 1 ]; then AGENT_COMMAND_SHIMS_BIN=$T_BIN; else unset AGENT_COMMAND_SHIMS_BIN; fi
 i=0
 set > "$T_OUT/b.vars"
@@ -39,7 +40,7 @@ printf '%s' "$PATH" > "$T_OUT/path"
 : > "$T_OUT/reached"
 EOF
 
-names() { sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$1" | LC_ALL=C sort -u; }
+names() { sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$1" | grep -v -x -e PATH -e path | LC_ALL=C sort -u; }
 sourced() {
   _sh=$1 _mode=$2 _label=$3 _bs=$4 _b=$5 _n=$6 _in=$7 _want=$8
   case "$_mode" in
@@ -60,8 +61,8 @@ sourced() {
   h_assert_eq "$_want" "$(cat "$H/o/path" 2>/dev/null || echo '(no PATH written)')" "$_tag: PATH"
   names "$H/o/b.vars" > "$H/o/b.names" 2>/dev/null || :
   names "$H/o/a.vars" > "$H/o/a.names" 2>/dev/null || :
-  h_assert_eq "" "$(LC_ALL=C comm -13 "$H/o/b.names" "$H/o/a.names" 2>&1)" "$_tag: leaves no new variables"
-  h_assert_eq "" "$(cmp "$H/o/b.fns" "$H/o/a.fns" 2>&1)" "$_tag: leaves no new functions"
+  h_assert_eq "" "$(LC_ALL=C comm -13 "$H/o/b.names" "$H/o/a.names" 2>&1)" "$_tag: leaves no new variable names"
+  h_assert_eq "" "$(cmp "$H/o/b.fns" "$H/o/a.fns" 2>&1)" "$_tag: leaves the functions as they were"
 }
 
 X="$H/my shims/bin"
@@ -76,6 +77,8 @@ cases() {
   sourced "$_s" "$_m" "default, PATH holds only it" 0 "" 1 "$D" "$D"
   sourced "$_s" "$_m" "an empty AGENT_COMMAND_SHIMS_BIN is the default" 1 "" 1 "/usr/bin:$D" "$D:/usr/bin"
   sourced "$_s" "$_m" "an empty PATH" 0 "" 1 "" "$D"
+  sourced "$_s" "$_m" "PATH unset" 0 "" 1 "(unset)" "$D"
+  sourced "$_s" "$_m" "PATH unset, explicit" 1 "$X" 1 "(unset)" "$X"
   sourced "$_s" "$_m" "empty entries are kept" 0 "" 1 "/usr/bin::$D::/bin:" "$D:/usr/bin:::/bin:"
   sourced "$_s" "$_m" "a leading empty entry is kept" 0 "" 1 ":/usr/bin" "$D::/usr/bin"
   sourced "$_s" "$_m" "entries that only look like it stay" 0 "" 1 "$SIMILAR" "$D:$SIMILAR"

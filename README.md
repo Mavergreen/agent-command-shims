@@ -39,12 +39,14 @@ A coding agent that wants these commands first in its shell sources one file, on
 ```sh
 AGENT_COMMAND_SHIMS_BIN=/usr/local/mavergreen/agent-command-shims/bin  # or wherever the shims are
 export AGENT_COMMAND_SHIMS_BIN
-. /usr/local/mavergreen/agent-command-shims/share/agent-command-shims/env.sh
+. "$AGENT_COMMAND_SHIMS_BIN/../share/agent-command-shims/env.sh"
 ```
+
+The file sits beside `bin`, so its path follows the variable: `share/agent-command-shims/env.sh` next to the `bin` that `AGENT_COMMAND_SHIMS_BIN` names.
 
 `env.sh` does the same as the recipe above: it takes `$AGENT_COMMAND_SHIMS_BIN`, or the installed `bin` when that is unset or empty, out of `PATH` wherever it is, then puts it first.
 It changes nothing but `PATH`, prints nothing, and works in sh, bash and zsh, whatever options the person's zsh has set.
-A product that bundles the standalone archive sources it through the archive's `current` directory, so an update never pulls it out from under a running shell.
+A product that bundles the standalone archive sets the variable, and so reaches the file, through the product's `current` link to the archive, so an update never pulls it out from under a running shell.
 
 ## What's included
 

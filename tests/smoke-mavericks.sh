@@ -1,20 +1,20 @@
 #!/bin/sh
 # platform: macOS-only -- runs the shims the pkg installed, as the 10.9 acceptance job does after installing it
 #   usage: smoke-mavericks.sh VERSION
-#          Checks the installed pkg: its manifest names shims at VERSION, each of the 16 commands in
-#          /usr/local/mavergreen/shims/bin runs once on a small, finite input and gives the expected
-#          output, and /usr/local/mavergreen/bin holds no link into shims. Uses only what stock 10.9
-#          has: no git, no python3. Without VERSION, or with no shims installed, it exits 77.
+#          Checks the installed pkg: its manifest names agent-command-shims at VERSION, each of the 16 commands in
+#          /usr/local/mavergreen/agent-command-shims/bin runs once on a small, finite input and gives the expected
+#          output, and /usr/local/mavergreen/bin holds no link into agent-command-shims. Uses only what stock 10.9
+#          has: no git, no python3. Without VERSION, or with no agent-command-shims installed, it exits 77.
 #          Its helper:
 #          check NAME EXPECTED CMD...: CMD, under a 20-second alarm with stdin from /dev/null, prints EXPECTED and exits 0
 set -eu
-P=/usr/local/mavergreen/shims
+P=/usr/local/mavergreen/agent-command-shims
 B=$P/bin
 want="${1:-}"
 [ -n "$want" ] || { echo "smoke-mavericks: no VERSION given, so there is no installed pkg to check -- skipping"; exit 77; }
-[ -f "$P/mavergreen.plist" ] || { echo "smoke-mavericks: no shims installed at $P -- skipping"; exit 77; }
+[ -f "$P/mavergreen.plist" ] || { echo "smoke-mavericks: no agent-command-shims installed at $P -- skipping"; exit 77; }
 
-T="$(mktemp -d "${TMPDIR:-/tmp}/shims-smoke.XXXXXX")"
+T="$(mktemp -d "${TMPDIR:-/tmp}/agent-command-shims-smoke.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 fails=0
 fail() { echo "FAIL: $*" >&2; fails=$((fails+1)); }
@@ -58,10 +58,10 @@ if [ -d /usr/local/mavergreen/bin ]; then
   for f in /usr/local/mavergreen/bin/* /usr/local/mavergreen/bin/.[!.]*; do
     [ -L "$f" ] || continue
     case "$(/usr/bin/readlink "$f")" in
-      *shims/*) fail "$f links into shims: $(/usr/bin/readlink "$f")" ;;
+      *agent-command-shims/*) fail "$f links into agent-command-shims: $(/usr/bin/readlink "$f")" ;;
     esac
   done
 fi
 
 [ "$fails" -eq 0 ] || { echo "smoke-mavericks: $fails failure(s)" >&2; exit 1; }
-echo "ok: shims $want installed, 16 commands ran, nothing linked into /usr/local/mavergreen/bin"
+echo "ok: agent-command-shims $want installed, 16 commands ran, nothing linked into /usr/local/mavergreen/bin"

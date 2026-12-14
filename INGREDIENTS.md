@@ -1,6 +1,6 @@
 # Build ingredients
 
-Everything baked into what Shims for Mavericks ships, and how a change to it reaches a release.
+Everything baked into what Agent Command Shims for Mavericks ships, and how a change to it reaches a release.
 
 This product is **its own upstream**: nothing external releases it.
 

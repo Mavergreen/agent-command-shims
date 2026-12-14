@@ -1,4 +1,4 @@
-# Shims for Mavericks
+# Agent Command Shims for Mavericks
 
 This README has not been read or edited by a human.
 
@@ -13,7 +13,7 @@ status are unchanged.
 ## Who uses them
 
 The shims are for coding agents only. They are not on your PATH, and the package links nothing into
-`/usr/local/mavergreen/bin`. It installs them in `/usr/local/mavergreen/shims/bin`.
+`/usr/local/mavergreen/bin`. It installs them in `/usr/local/mavergreen/agent-command-shims/bin`.
 
 Once Claude Code, Codex, Pi, Antigravity CLI or Prospero uses the shims, it puts that directory (or the copy
 bundled in its own standalone archive) first on the PATH of the shell it gives its agent. You do not set
@@ -23,7 +23,7 @@ anything up.
 
 To use the shims yourself, put the directory first on your PATH:
 
-    PATH=/usr/local/mavergreen/shims/bin:$PATH
+    PATH=/usr/local/mavergreen/agent-command-shims/bin:$PATH
 
 These calls are read the GNU way, where 10.9's own tools read them differently:
 

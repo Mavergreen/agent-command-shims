@@ -49,13 +49,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product shims --repo "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/decision"
+          sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product agent-command-shims --repo "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/decision"
           echo "::notice title=release decision::$(tr '\n' ' ' < "$RUNNER_TEMP/decision")"
           cat "$RUNNER_TEMP/decision"
           get() { sed -n "s/^$1=//p" "$RUNNER_TEMP/decision"; }
           ver="$(get version)"; pub="$(get publish)"; mode="$(get mode)"
           [ -n "$ver" ] || { echo "::error::release-decision.sh derived no version"; exit 1; }
-          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product shims --version "$ver" \
+          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product agent-command-shims --version "$ver" \
             --sha "$GITHUB_SHA" --mode "$mode" --publishing "$pub"
           { echo "ver=$ver"; echo "publish=$pub"; echo "mode=$mode"; } >> "$GITHUB_OUTPUT"
       - name: The release notes generate, describing the standalone archive
@@ -65,7 +65,7 @@ jobs:
         run: |
           set -eu
           sa="$(sh packaging/build-standalone.sh "$V" "$RUNNER_TEMP/notes-dist")"
-          sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$V" --version "$V" --product Shims \
+          sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$V" --version "$V" --product "Agent Command Shims for Mavericks" \
             --min-os 10.9.5 --standalone "$sa" --out "$RUNNER_TEMP/RELEASE_NOTES.md"
           cat "$RUNNER_TEMP/RELEASE_NOTES.md"
       - name: Ingredient pins are well declared
@@ -91,7 +91,7 @@ jobs:
         run: |
           {
             echo "MAVERICKS_BUILD_ROOT=$RUNNER_TEMP/mm-build"
-            echo "BUILD=$RUNNER_TEMP/shims"
+            echo "BUILD=$RUNNER_TEMP/agent-command-shims"
             echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)"
           } >> "$GITHUB_ENV"
 
@@ -113,7 +113,7 @@ jobs:
           set -eu
           app="$(sh packaging/build-updater.sh "$V" "$BUILD/updater")"
           [ -d "$app" ] || { echo "::error::build-updater.sh did not print an app path: $app"; exit 1; }
-          echo "SHIMS_UPDATER_APP=$app" >> "$GITHUB_ENV"
+          echo "AGENT_COMMAND_SHIMS_UPDATER_APP=$app" >> "$GITHUB_ENV"
 
       - name: Package the .pkg, derived from the archive
         run: |
@@ -132,7 +132,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$V" --version "$V" --product Shims \
+          sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$V" --version "$V" --product "Agent Command Shims for Mavericks" \
             --min-os 10.9.5 --standalone "$SA" --out "$BUILD/dist/RELEASE_NOTES.md"
 
       - name: Record the declared state in the notes
@@ -146,7 +146,7 @@ jobs:
         if: env.PUBLISH != 'yes'
         run: sh "$SHIPYARD_SCRIPTS/stand-in-feeds.sh" "$BUILD/dist" "$V"
 
-      - name: EdDSA-sign the .pkg + write shims.xml
+      - name: EdDSA-sign the .pkg + write agent-command-shims.xml
         if: env.PUBLISH == 'yes'
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
@@ -155,8 +155,8 @@ jobs:
           set -eu
           printenv SPARKLE_PRIVATE_KEY | grep -q . || { echo "::error::SPARKLE_PRIVATE_KEY secret not set"; exit 1; }
           sh "$SHIPYARD_SCRIPTS/sign_and_appcast.sh" \
-            --product shims --feed-dir "$BUILD/dist" \
-            --channel-title "Shims for Mavericks" --version "$V" \
+            --product agent-command-shims --feed-dir "$BUILD/dist" \
+            --channel-title "Agent Command Shims for Mavericks" --version "$V" \
             --pkg-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/$V/$(basename "$PKG")" \
             --notes-file "$BUILD/dist/RELEASE_NOTES.md" --pkg "$PKG" --min-os 10.9.5
 
@@ -176,7 +176,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sh "$SHIPYARD_SCRIPTS/assert_appcast_upgradeable.sh" --appcast "$BUILD/dist/shims.xml" \
+          sh "$SHIPYARD_SCRIPTS/assert_appcast_upgradeable.sh" --appcast "$BUILD/dist/agent-command-shims.xml" \
             --version "$V" --tag-glob '[0-9]*.[0-9]*'
 
       - name: The build must not have written into the source tree
@@ -184,7 +184,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: shims
+          name: agent-command-shims
           if-no-files-found: error
           path: ${{ env.BUILD }}/dist/*
 
@@ -205,7 +205,7 @@ jobs:
           version: ${{ needs.version-check.outputs.shipyard }}
       - uses: actions/download-artifact@v8
         with:
-          name: shims
+          name: agent-command-shims
           path: dist
       - name: shipyard, for the repo's tests in the guest
         run: |
@@ -214,16 +214,16 @@ jobs:
       - name: On Mac OS X 10.9, install the pkg, smoke it and run the repo's tests
         uses: Mavergreen/mavericks-vm@v1
         env:
-          SHIMS_VERSION: ${{ needs.version-check.outputs.version }}
+          AGENT_COMMAND_SHIMS_VERSION: ${{ needs.version-check.outputs.version }}
         with:
           image-key: ${{ secrets.MAVERICKS_VM_KEY }}
-          envs: SHIMS_VERSION
+          envs: AGENT_COMMAND_SHIMS_VERSION
           copyback: false
           debug-on-error: true
           run: |
             sw_vers
-            sudo /usr/sbin/installer -pkg "dist/shims-$SHIMS_VERSION.pkg" -target / || exit 1
-            status=0; sh tests/smoke-mavericks.sh "$SHIMS_VERSION" || status=$?
+            sudo /usr/sbin/installer -pkg "dist/agent-command-shims-$AGENT_COMMAND_SHIMS_VERSION.pkg" -target / || exit 1
+            status=0; sh tests/smoke-mavericks.sh "$AGENT_COMMAND_SHIMS_VERSION" || status=$?
             [ "$status" -eq 0 ] || { echo "smoke-mavericks.sh exited $status (77 is a skip, a failure here)"; exit 1; }
             MAVERICKS_TEST_JOBS=1 SHIPYARD_SCRIPTS="$PWD/.ci/shipyard/scripts" sh .ci/shipyard/scripts/run-repo-tests.sh || exit 1
 
@@ -235,7 +235,7 @@ jobs:
       contents: read
     uses: Mavergreen/shipyard/.github/workflows/scan-for-key.yml@v1
     with:
-      artifact: shims
+      artifact: agent-command-shims
       shipyard-ref: v${{ needs.version-check.outputs.shipyard }}
     secrets:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
@@ -248,9 +248,9 @@ jobs:
     uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
     with:
       version: ${{ needs.version-check.outputs.version }}
-      product: shims
+      product: agent-command-shims
       release-mode: ${{ needs.version-check.outputs.mode }}
-      artifact: shims
+      artifact: agent-command-shims
       shipyard-ref: v${{ needs.version-check.outputs.shipyard }}
 
   retry:

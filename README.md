@@ -25,4 +25,3 @@ PATH=/usr/local/mavergreen/agent-command-shims/bin:$PATH
 | `sed -i -e s/a/A/ file` | edits `file`, keeping a `file-e` backup | `sed -i -e` creates no stray files | makes no backup |
 | `base64 -d` | turns on debugging (`-D` is the decode option) | `-d` decodes | decodes |
 | `cat -v`, `-e`, `-t` | passes non-ASCII bytes through | `-v` makes hidden bytes visible | shows non-ASCII with `M-` notation |
-| `date -r -86400` | prints pre-1970 date | `-r` takes a filename | fails |

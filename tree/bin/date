@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: macOS-only -- Mac OS X 10.9's date -r takes seconds, not GNU's file, and has no -d
-#   so -r FILE becomes -r with the file's modification time (an all-digit -r stays seconds), and
+#   so -r FILE becomes -r with the file's modification time (an all-digit -r, negative too, stays seconds), and
 #   -d @SECONDS or --date=@SECONDS becomes -r SECONDS. Everything else goes to /bin/date.
 __sh_n=$#
 __sh_i=0
@@ -11,7 +11,9 @@ while [ "$__sh_i" -lt "$__sh_n" ]; do
     -r|-d) if [ "$__sh_i" -lt "$__sh_n" ]; then __sh_v=$1; shift; __sh_i=$((__sh_i+1)); fi ;;
     --date=*|--reference=*) __sh_v=${__sh_a#*=}; __sh_a=${__sh_a%%=*} ;;
   esac
-  case "$__sh_a:$__sh_v" in
+  __sh_t=$__sh_v
+  case "$__sh_a:$__sh_v" in -r:-?*) __sh_t=${__sh_v#-} ;; esac
+  case "$__sh_a:$__sh_t" in
     -r:*[!0-9]*|--reference:?*)
       [ -e "$__sh_v" ] || { echo "date: $__sh_v: No such file or directory" >&2; exit 1; }
       set -- "$@" -r "$(/usr/bin/stat -f %m "$__sh_v")" ;;

@@ -26,11 +26,10 @@ EXPECTED='sed|lines|-i -e s/alpha/ALPHA/ lines	decided: after -i, a suffix not s
 sed|lines|-i bak s/alpha/ALPHA/ lines	decided: after -i, a suffix not starting with . or ~ is GNU'"'"'s next argument
 base64|b64|-d	decided: -d decodes, as GNU'"'"'s, where 10.9'"'"'s means debug
 base64|lines|-d -i lines	decided: -d decodes, as GNU'"'"'s, where 10.9'"'"'s means debug
-cat|cat-mix|-e	undecided: in a UTF-8 locale 10.9 passes bytes over 0177 through; the shim shows them as M-, as GNU and C do
-cat|cat-mix|-t	undecided: in a UTF-8 locale 10.9 passes bytes over 0177 through; the shim shows them as M-, as GNU and C do
-cat|cat-mix|-v	undecided: in a UTF-8 locale 10.9 passes bytes over 0177 through; the shim shows them as M-, as GNU and C do
-cat|binary|-v	undecided: in a UTF-8 locale 10.9 passes bytes over 0177 through; the shim shows them as M-, as GNU and C do
-date|empty|-u -r -86400	undecided: the shim reads a negative -r as a file, where 10.9 reads seconds before 1970'
+cat|cat-mix|-e	decided: in a UTF-8 locale 10.9 passes bytes over 0177 through; the shim shows them as M-, as GNU and C do
+cat|cat-mix|-t	decided: in a UTF-8 locale 10.9 passes bytes over 0177 through; the shim shows them as M-, as GNU and C do
+cat|cat-mix|-v	decided: in a UTF-8 locale 10.9 passes bytes over 0177 through; the shim shows them as M-, as GNU and C do
+cat|binary|-v	decided: in a UTF-8 locale 10.9 passes bytes over 0177 through; the shim shows them as M-, as GNU and C do'
 
 oracle() {
   case "$1" in

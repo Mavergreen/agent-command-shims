@@ -16,18 +16,18 @@ So a plain `PATH=...:$PATH` set in a parent shell, or anywhere that runs before 
 What works: in a file that runs after `path_helper` (for zsh, `~/.zshenv`; for bash, `~/.bash_profile`), take the directory out of `PATH` wherever it is, then put it back at the front:
 
 ```sh
-d=/usr/local/mavergreen/agent-command-shims/bin
-p=":$PATH:"
+_acs_d=/usr/local/mavergreen/agent-command-shims/bin
+_acs_p=":$PATH:"
 while :; do
-  case "$p" in
-    *":$d:"*) p="${p%%:"$d":*}:${p#*:"$d":}" ;;
+  case "$_acs_p" in
+    *":$_acs_d:"*) _acs_p="${_acs_p%%:"$_acs_d":*}:${_acs_p#*:"$_acs_d":}" ;;
     *) break ;;
   esac
 done
-p="${p#:}"; p="${p%:}"
-PATH="$d${p:+:$p}"
+_acs_p="${_acs_p#:}"; _acs_p="${_acs_p%:}"
+PATH="$_acs_d${_acs_p:+:$_acs_p}"
 export PATH
-unset d p
+unset _acs_d _acs_p
 ```
 
 It works the same in zsh, bash and sh.

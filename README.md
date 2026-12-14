@@ -7,11 +7,30 @@ These commands make most of the surprises go away.
 
 For your Mavergreen-packaged coding agents, no setup required.
 
-If you also want these commands to be found and used preferentially in your own shell sessions:
+If you also want these commands to be found and used preferentially in your own shell sessions, their directory has to come first in your `PATH`, ahead of `/usr/bin`.
+
+That's trickier than it sounds.
+On Mac OS X, every zsh runs `/etc/zshenv`, whose `path_helper` moves any `PATH` entries it inherited behind the system's own.
+So a plain `PATH=...:$PATH` set in a parent shell, or anywhere that runs before `/etc/zshenv`, ends up behind `/usr/bin` and loses.
+
+What works: in a file that runs after `path_helper` (for zsh, `~/.zshenv`; for bash, `~/.bash_profile`), take the directory out of `PATH` wherever it is, then put it back at the front:
 
 ```sh
-PATH=/usr/local/mavergreen/agent-command-shims/bin:$PATH
+d=/usr/local/mavergreen/agent-command-shims/bin
+p=":$PATH:"
+while :; do
+  case "$p" in
+    *":$d:"*) p="${p%%:"$d":*}:${p#*:"$d":}" ;;
+    *) break ;;
+  esac
+done
+p="${p#:}"; p="${p%:}"
+PATH="$d${p:+:$p}"
+export PATH
+unset d p
 ```
+
+It works the same in zsh, bash and sh.
 
 ## What's included
 

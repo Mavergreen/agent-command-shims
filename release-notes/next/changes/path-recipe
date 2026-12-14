@@ -1,0 +1,1 @@
+The read-me now shows how to keep these commands ahead of the system's own in zsh and bash, even after path_helper reorders the search path.

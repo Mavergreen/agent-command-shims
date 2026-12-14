@@ -144,7 +144,14 @@ same head "" "==> h1 <==${NL}${NL}==> h2 <==${NL}rc=0" "-0 with two files prints
 same head "" "==> h1 <==${NL}1${NL}${NL}==> h2 <==${NL}3${NL}rc=0" "-n -1 with two files" -n -1 h1 h2
 same head "" "1${NL}3${NL}rc=0" "-q drops the headers" -q -n 1 h1 h2
 same head "" "==> h1 <==${NL}1${NL}rc=0" "-v adds a header" -v -n 1 h1
-same head "x${NL}" "==> standard input <==${NL}x${NL}rc=0" "-v names stdin" -v -n 1
+shim head "x${NL}" "==> standard input <==${NL}x${NL}rc=0" "-v names stdin" -v -n 1
+# platform: GNU coreutils 9.12 quotes the name, ==> 'standard input' <==; older GNU heads, and the shim, do not
+_sg="$(gnu head)"
+if [ -n "$_sg" ]; then
+  _so="$(set +e; printf 'x\n' | "$_sg" -v -n 1 2>&1; echo "rc=$?")"
+  case "$_so" in "==> 'standard input' <==${NL}x${NL}rc=0") _so="==> standard input <==${NL}x${NL}rc=0" ;; esac
+  h_assert_eq "==> standard input <==${NL}x${NL}rc=0" "$_so" "GNU head oracle: -v names stdin, quoted or not"
+fi
 same head "$L4" "1${NL}2${NL}rc=0" "-2 passes through" -2
 same head "$L4" "1${NL}2${NL}3${NL}rc=0" "-n 3 passes through" -n 3
 shim head "" "head: nonexistent: No such file or directory${NL}rc=1" "-n -1 with a missing file fails" -n -1 nonexistent

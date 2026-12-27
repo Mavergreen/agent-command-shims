@@ -1,0 +1,1 @@
+timeout no longer stops a command early when its limit is longer than about 71 minutes.

@@ -88,6 +88,8 @@ for impl in shim gnu-oracle; do
   i=0
   while [ "$i" -lt "$n" ]; do expect "$impl" "$bin" 124 2 0.000001 sleep 5; i=$((i+1)); done
   expect "$impl" "$bin" 0   15 1m true
+  for long in 3600 4296 2h 999999999; do expect "$impl" "$bin" 0 15 "$long" sleep 2; done
+  expect "$impl" "$bin" 124 15 -k 4296 1 sh -c 'trap "" TERM; sleep 4'
   expect "$impl" "$bin" 137 15 -s KILL 1 sleep 30
   expect "$impl" "$bin" 143 15 --preserve-status 1 sleep 30
   expect "$impl" "$bin" 137 15 -k 1 1 sh -c 'trap "" TERM; sleep 30'

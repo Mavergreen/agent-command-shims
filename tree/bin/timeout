@@ -27,6 +27,14 @@ sub signum {
     return $n;
 }
 
+# platform: 10.9's Time::HiRes::alarm wraps at 2^32 microseconds, about 4295 seconds; alarm(3) takes whole
+#           seconds and sets nothing above 100,000,000.
+sub ring {
+    my ($s) = @_;
+    if ($s < 3600) { Time::HiRes::alarm($s) }
+    else           { CORE::alarm($s >= 100_000_000 ? 100_000_000 : POSIX::ceil($s)) }
+}
+
 my ($sig, $kill_after, $preserve, $foreground) = (POSIX::SIGTERM(), undef, 0, 0);
 while (@ARGV && $ARGV[0] =~ /^-/) {
     my $a = shift @ARGV;
@@ -70,10 +78,10 @@ $SIG{ALRM} = sub {
     kill 'CONT', $target;
     if (defined $kill_after && $kill_after > 0) {
         $SIG{ALRM} = sub { $killed = 1; kill 'KILL', $target };
-        Time::HiRes::alarm($kill_after);
+        ring($kill_after);
     }
 };
-Time::HiRes::alarm($limit) if $limit > 0;
+ring($limit) if $limit > 0;
 
 POSIX::sigsuspend($unblocked) while waitpid($pid, POSIX::WNOHANG()) == 0;
 Time::HiRes::alarm(0);
